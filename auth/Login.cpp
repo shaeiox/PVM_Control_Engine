@@ -1,0 +1,80 @@
+
+#include "Login.hpp"
+
+#include "../utils/Process.hpp"
+
+#include <stdexcept>
+#include <string>
+
+using namespace std;
+
+string Login::authenticate(
+    const string& username,
+    const string& password
+) {
+    string params =
+        "<params>"
+        "<username>" + username + "</username>"
+        "<password>" + password + "</password>"
+        "</params>";
+
+    ProcessResult result = Process::run({
+        "sbell",
+        "user",
+        "login",
+        params
+    });
+
+    if (result.exitCode != 0) {
+        throw runtime_error(
+            "sbell login process failed:\n" + result.output
+        );
+    }
+
+    const string& output = result.output;
+
+    size_t statusStart = output.find("<status>");
+    size_t statusEnd = output.find("</status>");
+
+    if (
+        statusStart == string::npos ||
+        statusEnd == string::npos
+    ) {
+        throw runtime_error("Invalid login response");
+    }
+
+    string status = output.substr(
+        statusStart + 8,
+        statusEnd - statusStart - 8
+    );
+
+    if (status != "success") {
+        throw runtime_error(
+            "Login failed:\n" + output
+        );
+    }
+
+    size_t descriptionStart =
+        output.find("<description>");
+
+    size_t descriptionEnd =
+        output.find("</description>");
+
+    if (
+        descriptionStart == string::npos ||
+        descriptionEnd == string::npos
+    ) {
+        throw runtime_error("Token not found");
+    }
+
+    string token = output.substr(
+        descriptionStart + 13,
+        descriptionEnd - descriptionStart - 13
+    );
+
+    if (token.empty()) {
+        throw runtime_error("Empty token");
+    }
+
+    return token;
+}
