@@ -1,0 +1,33 @@
+#include "HelpCommand.hpp"
+
+#include "ListCommandsCommand.hpp"
+
+#include <iostream>
+
+using namespace std;
+
+int HelpCommand::run() {
+    cout << "sbell-client - command line interface for sbell\n"
+         << "\n"
+         << "Usage:\n"
+         << "  sbell-client <command> [arguments]\n"
+         << "\n";
+
+    ListCommandsCommand().printCommands();
+
+    cout << "\n"
+         << "Options:\n"
+         << "  -h, --help         Same as 'help'\n"
+         << "  -V, --version      Same as 'version'\n"
+         << "\n"
+         << "Examples:\n"
+         << "  sbell-client login admin\n"
+         << "  sbell-client whoami\n";
+
+    return 0;
+}
+
+void HelpCommand::printUsage() {
+    cerr << "Usage: sbell-client <command> [arguments]" << endl;
+    cerr << "Run 'sbell-client help' for more information." << endl;
+}

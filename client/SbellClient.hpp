@@ -16,4 +16,8 @@ public:
         const string& command,
         const string& params = ""
     );
+
+    // True when sbell rejected the request because
+    // there is no valid session for our token.
+    static bool isUnauthorized(const string& output);
 };

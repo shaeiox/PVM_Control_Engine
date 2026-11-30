@@ -26,5 +26,16 @@ string SbellClient::execute( const string& module,  const string& command,  cons
         token
     });
 
+    // Process::run reports 127 with no output
+    // when the 'sbell' binary itself could not be started.
+    if (result.exitCode == 127 && result.output.empty()) {
+        throw runtime_error("'sbell' executable not found in PATH");
+    }
+
     return result.output;
+}
+
+bool SbellClient::isUnauthorized(const string& output) {
+    return output.find("<what>UnAuthorized</what>") != string::npos
+        || output.find("<errno>39</errno>") != string::npos;
 }
