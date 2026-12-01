@@ -22,7 +22,12 @@ int HelpCommand::run() {
          << "\n"
          << "Examples:\n"
          << "  sbell-client login admin\n"
-         << "  sbell-client whoami\n";
+         << "  sbell-client whoami\n"
+         << "  sbell-client vms\n"
+         << "  sbell-client vm-status\n"
+         << "  sbell-client vm-info 18\n"
+         << "  sbell-client vm-info Oracle\n"
+         << "  sbell-client cluster\n";
 
     return 0;
 }

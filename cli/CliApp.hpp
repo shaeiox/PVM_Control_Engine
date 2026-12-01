@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 using namespace std;
 
@@ -11,6 +12,6 @@ public:
     int run(int argc, char* argv[]);
 
 private:
-    int runSbellCommand(const string& name);
+    int runSbellCommand(const vector<string>& args);
     int unknownCommand(const string& name);
 };

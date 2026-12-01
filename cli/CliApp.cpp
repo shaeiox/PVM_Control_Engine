@@ -48,21 +48,24 @@ int CliApp::run(int argc, char* argv[]) {
     // sbell commands
 
     if (SbellCommands::exists(name)) {
-        return runSbellCommand(name);
+        return runSbellCommand(args);
     }
 
     return unknownCommand(name);
 }
 
-int CliApp::runSbellCommand(const string& name) {
+int CliApp::runSbellCommand(const vector<string>& args) {
     // Throws "Not logged in" if there is no stored token.
     string token = TokenStore::load();
 
     SbellClient client(token);
 
+    // args[0] is the command name; the rest (if any) are passed through so
+    // parameterized commands like `vm-info <id>` can use them.
     unique_ptr<BaseCommand> command = SbellCommands::create(
-        name,
-        client
+        args[0],
+        client,
+        args
     );
 
     string output = command->execute();
