@@ -21,6 +21,30 @@ add_executable(sbell-client
 
     commands/SbellCommands.cpp
     commands/WhoAmICommand.cpp
+    commands/ObjectsQuery.cpp
+    commands/ListVMsCommand.cpp
+    commands/VMStatusCommand.cpp
+    commands/VMInfoCommand.cpp
+    commands/ClusterCommand.cpp
 
     utils/Process.cpp
+    utils/Xml.cpp
+)
+
+# Offline smoke test: feeds a saved `sbell user objects` response through
+# the parsers/formatters without needing a live sbell session.
+# Usage: parse-smoke <exported-response.xml>
+add_executable(parse-smoke
+    tests/ParseSmokeTest.cpp
+
+    client/SbellClient.cpp
+
+    commands/ObjectsQuery.cpp
+    commands/ListVMsCommand.cpp
+    commands/VMStatusCommand.cpp
+    commands/VMInfoCommand.cpp
+    commands/ClusterCommand.cpp
+
+    utils/Process.cpp
+    utils/Xml.cpp
 )
