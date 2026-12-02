@@ -4,6 +4,7 @@
 #include "../client/SbellClient.hpp"
 #include "../commands/SbellCommands.hpp"
 
+#include "CommandAliases.hpp"
 #include "HelpCommand.hpp"
 #include "ListCommandsCommand.hpp"
 #include "LoginCommand.hpp"
@@ -18,6 +19,10 @@ using namespace std;
 int CliApp::run(int argc, char* argv[]) {
     // argv[0] is the program name; the rest is what the user typed.
     vector<string> args(argv + 1, argv + argc);
+
+    // Shortcuts like `vm-status` expand to their canonical form here,
+    // so the rest of the app only ever sees real commands.
+    args = CommandAliases::expand(args);
 
     if (args.empty()) {
         HelpCommand().printUsage();

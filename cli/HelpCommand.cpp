@@ -24,9 +24,11 @@ int HelpCommand::run() {
          << "  sbell-client login admin\n"
          << "  sbell-client whoami\n"
          << "  sbell-client vms\n"
-         << "  sbell-client vm-status\n"
-         << "  sbell-client vm-info 18\n"
-         << "  sbell-client vm-info Oracle\n"
+         << "  sbell-client vm status\n"
+         << "  sbell-client vm info 18\n"
+         << "  sbell-client vm info Oracle\n"
+         << "  sbell-client vm start 3\n"
+         << "  sbell-client vm stop 3 --yes\n"
          << "  sbell-client cluster\n";
 
     return 0;
