@@ -8,16 +8,18 @@
 
 using namespace std;
 
-// `vm-info <number|uuid|name>` — full detail view of a single VM.
+// `vm info <number|uuid|name>` — full detail view of a single VM.
 //
 // The identifier resolves in this order:
-//   1. row number from `vms` / `vm-status` (interactive use)
+//   1. row number from `vms` / `vm status` (interactive use)
 //   2. full UUID, or a prefix of at least 8 characters (scripts)
 //   3. exact name, then case-insensitive name
 // Ambiguous matches throw with the list of candidates instead of guessing.
+//
+// The same resolve() is reused by the power actions (VMActionCommand).
 class VMInfoCommand : public BaseCommand {
 public:
-    VMInfoCommand(SbellClient& client, const vector<string>& args);
+    VMInfoCommand(SbellClient& client, const string& id);
 
     string execute() override;
 
@@ -30,5 +32,5 @@ public:
     static string formatDetail(const VmRecord& vm);
 
 private:
-    vector<string> args; // args[0] == "vm-info", args[1] == identifier
+    string id;
 };

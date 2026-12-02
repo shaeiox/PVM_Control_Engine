@@ -51,20 +51,14 @@ string ambiguousError(
 
 VMInfoCommand::VMInfoCommand(
     SbellClient& client,
-    const vector<string>& args
+    const string& id
 )
     : BaseCommand(client),
-      args(args) {
+      id(id) {
 
 }
 
 string VMInfoCommand::execute() {
-    if (args.size() != 2) {
-        throw runtime_error(
-            "Usage: sbell-client vm-info <number|uuid|name>"
-        );
-    }
-
     string xml = ObjectsQuery::fetch(client);
 
     // UnAuthorized / error payloads go out untouched so CliApp can react.
@@ -74,8 +68,9 @@ string VMInfoCommand::execute() {
 
     vector<VmRecord> vms = ObjectsQuery::parseVms(xml);
 
-    // Throws with a helpful message when the identifier does not resolve.
-    int index = resolve(vms, args[1]);
+    // Throws with a helpful message when the identifier does not
+    // resolve — or when it is missing entirely (usage hint).
+    int index = resolve(vms, id);
 
     return formatDetail(vms[index]);
 }
@@ -89,7 +84,7 @@ int VMInfoCommand::resolve(const vector<VmRecord>& vms, const string& id) {
 
     if (id.empty()) {
         throw runtime_error(
-            "Usage: sbell-client vm-info <number|uuid|name>"
+            "Usage: sbell-client vm info <number|uuid|name>"
         );
     }
 

@@ -12,6 +12,7 @@ add_executable(sbell-client
     auth/TokenStore.cpp
 
     cli/CliApp.cpp
+    cli/CommandAliases.cpp
     cli/HelpCommand.cpp
     cli/ListCommandsCommand.cpp
     cli/LoginCommand.cpp
@@ -23,6 +24,8 @@ add_executable(sbell-client
     commands/WhoAmICommand.cpp
     commands/ObjectsQuery.cpp
     commands/ListVMsCommand.cpp
+    commands/VMCommand.cpp
+    commands/VMActionCommand.cpp
     commands/VMStatusCommand.cpp
     commands/VMInfoCommand.cpp
     commands/ClusterCommand.cpp

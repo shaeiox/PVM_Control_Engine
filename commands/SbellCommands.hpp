@@ -14,7 +14,7 @@ using namespace std;
 //   1. create commands/XCommand.{hpp,cpp} (see WhoAmICommand)
 //   2. add its name to exists()
 //   3. construct it in create() — pass 'args' when the command takes
-//      parameters (see VMInfoCommand)
+//      parameters (see VMCommand)
 //   4. add a line to ListCommandsCommand::printCommands()
 class SbellCommands {
 public:
