@@ -69,7 +69,11 @@ string VDIStatusCommand::formatDetail(
 ) {
     ostringstream out;
 
-    out << "Desktop #" << d.index << ": " << d.name << "\n";
+    // Templates share this view; ownership lines make no sense there.
+    const bool isTemplate = (d.type == VdiQuery::templateType());
+
+    out << (isTemplate ? "Template #" : "Desktop #")
+        << d.index << ": " << d.name << "\n";
 
     out << "  Type          : "
         << (d.type.empty() ? "-" : d.type) << "\n";
@@ -98,23 +102,26 @@ string VDIStatusCommand::formatDetail(
     out << "  Computer name : "
         << (d.computerName.empty() ? "-" : d.computerName) << "\n";
 
-    out << "  User          : "
-        << (d.userName.empty() ? "-" : d.userName)
-        << (d.userUuid.empty() ? "" : " (" + d.userUuid + ")")
-        << "\n";
+    if (!isTemplate) {
+        out << "  User          : "
+            << (d.userName.empty() ? "-" : d.userName)
+            << (d.userUuid.empty() ? "" : " (" + d.userUuid + ")")
+            << "\n";
 
-    out << "  Zone          : "
-        << (d.zoneName.empty() ? "-" : d.zoneName) << "\n";
+        out << "  Zone          : "
+            << (d.zoneName.empty() ? "-" : d.zoneName) << "\n";
 
-    // Template: resolved name, or the raw uuid when the lookup missed.
-    if (!templateName.empty()) {
-        out << "  Template      : " << templateName << "\n";
-    }
-    else if (!d.templateUuid.empty()) {
-        out << "  Template      : " << d.templateUuid << "\n";
-    }
-    else {
-        out << "  Template      : -\n";
+        // Template: resolved name, or the raw uuid when the lookup
+        // missed.
+        if (!templateName.empty()) {
+            out << "  Template      : " << templateName << "\n";
+        }
+        else if (!d.templateUuid.empty()) {
+            out << "  Template      : " << d.templateUuid << "\n";
+        }
+        else {
+            out << "  Template      : -\n";
+        }
     }
 
     if (!d.description.empty()) {
@@ -273,18 +280,22 @@ string VDIStatusCommand::formatDetail(
     }
 
     // --- Policies & counters (units as reported by sbell) ---
-    out << "  Policy        : timeout " << d.timeout
-        << " (" << (d.timeoutAction.empty() ? "-" : d.timeoutAction)
-        << "), download_limit " << d.downloadLimit
-        << ", upload_limit " << d.uploadLimit
-        << ", use_time_limit " << d.useTimeLimit << "\n";
+    // Session policies and usage counters only apply to desktops; a
+    // template has none of them, so printing zeros would mislead.
+    if (!isTemplate) {
+        out << "  Policy        : timeout " << d.timeout
+            << " (" << (d.timeoutAction.empty() ? "-" : d.timeoutAction)
+            << "), download_limit " << d.downloadLimit
+            << ", upload_limit " << d.uploadLimit
+            << ", use_time_limit " << d.useTimeLimit << "\n";
 
-    out << "  Usage         : download " << d.downloadUsage
-        << ", upload " << d.uploadUsage
-        << ", use_time " << d.useTimeUsage << "\n";
+        out << "  Usage         : download " << d.downloadUsage
+            << ", upload " << d.uploadUsage
+            << ", use_time " << d.useTimeUsage << "\n";
 
-    out << "  Quota         : duration_on " << d.quota
-        << " " << (d.quotaType.empty() ? "-" : d.quotaType) << "\n";
+        out << "  Quota         : duration_on " << d.quota
+            << " " << (d.quotaType.empty() ? "-" : d.quotaType) << "\n";
+    }
 
     if (!d.versionVkey.empty()) {
         out << "  Version key   : " << d.versionVkey

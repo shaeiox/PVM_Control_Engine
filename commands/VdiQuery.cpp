@@ -34,6 +34,12 @@ const vector<string>& VdiQuery::desktopTypes() {
     return types;
 }
 
+const string& VdiQuery::templateType() {
+    static const string type = "pvm_desktop_template";
+
+    return type;
+}
+
 string VdiQuery::fetch(SbellClient& client, const string& type) {
     return client.execute(
         "user",
@@ -90,7 +96,7 @@ VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
 VdiQuery::DesktopList VdiQuery::fetchTemplates(SbellClient& client) {
     DesktopList result;
 
-    string xml = fetch(client, "pvm_desktop_template");
+    string xml = fetch(client, templateType());
 
     if (!isSuccess(xml)) {
         result.failureRaw = xml;
