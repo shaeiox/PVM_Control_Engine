@@ -1,6 +1,6 @@
 #include "VMActionCommand.hpp"
 
-#include "IdentifierResolver.hpp"
+#include "ActionTarget.hpp"
 #include "ObjectsQuery.hpp"
 #include "PowerActionRunner.hpp"
 
@@ -30,32 +30,36 @@ string VMActionCommand::execute() {
         return xml;
     }
 
-    vector<VmRecord> vms = ObjectsQuery::parseVms(xml);
+    PowerFamily own{"VM", "vms", "No virtual machines found.", {}};
 
-    vector<Identifiable> items;
-
-    for (const VmRecord& vm : vms) {
-        items.push_back({vm.index, vm.name, vm.uuid});
+    for (const VmRecord& vm : ObjectsQuery::parseVms(xml)) {
+        own.items.push_back({vm.index, vm.name, vm.uuid});
     }
 
-    // Throws with a helpful message when the identifier does not resolve.
-    int index = IdentifierResolver::resolve(
-        items,
-        id,
-        "VM",
-        "vms",
-        "No virtual machines found."
-    );
+    // Row numbers and names resolve within the VM list; a UUID-shaped id
+    // may name an object in any family, so fetch the others then.
+    vector<PowerFamily> others;
 
-    const VmRecord& vm = vms[index];
+    if (ActionTargetResolver::usesGlobalSearch(id)) {
+        ActionTargetResolver::FamilyFetch fetched =
+            ActionTargetResolver::fetchOtherFamilies(client, own.noun);
+
+        if (!fetched.failureRaw.empty()) {
+            return fetched.failureRaw;
+        }
+
+        others = fetched.families;
+    }
+
+    PowerTarget target = ActionTargetResolver::resolve(own, others, id);
 
     return PowerActionRunner::run(
         client,
-        "VM",
+        target.noun,
         action,
-        vm.index,
-        vm.name,
-        vm.uuid,
+        target.number,
+        target.name,
+        target.uuid,
         assumeYes
     );
 }

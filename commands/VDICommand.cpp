@@ -4,7 +4,9 @@
 #include "PowerArgs.hpp"
 #include "VDIActionCommand.hpp"
 #include "VDIStatusCommand.hpp"
+#include "VDITemplateActionCommand.hpp"
 #include "VDITemplateCommand.hpp"
+#include "VDITemplateStatusCommand.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -48,13 +50,18 @@ string VDICommand::execute() {
     }
 
     if (subcommand == "template") {
-        if (args.size() != 2) {
-            throw runtime_error(
-                "Usage: sbell-client vdi template"
-            );
+        // Bare 'template' lists the family.
+        if (args.size() == 2) {
+            return VDITemplateCommand(client).execute();
         }
 
-        return VDITemplateCommand(client).execute();
+        // 'template <id>' (id not an action name) shows the detail view.
+        if (args.size() == 3 && !PowerActionRunner::isPowerAction(args[2])) {
+            return VDITemplateStatusCommand(client, args[2]).execute();
+        }
+
+        // 'template <action> <id> [--yes]' runs a power action.
+        return runTemplatePowerAction();
     }
 
     if (PowerActionRunner::isPowerAction(subcommand)) {
@@ -75,6 +82,30 @@ string VDICommand::runPowerAction(const string& action) {
     );
 
     return VDIActionCommand(
+        client,
+        action,
+        parsed.id,
+        parsed.assumeYes
+    ).execute();
+}
+
+string VDICommand::runTemplatePowerAction() {
+    // For `vdi template <action> ...`: args[0] == "vdi", args[1] ==
+    // "template", args[2] is the action; the identifier tail starts at
+    // index 3.
+    const string& action = args[2];
+
+    // Remaining arguments: exactly one template identifier, optionally
+    // with --yes / -y to skip the confirmation of destructive actions.
+    PowerArgs parsed = PowerArgsParser::parse(
+        args,
+        3,
+        usage(),
+        "Usage: sbell-client vdi template "
+        "<start|stop|pause|resume|reset|kill> <number|uuid|name> [--yes]"
+    );
+
+    return VDITemplateActionCommand(
         client,
         action,
         parsed.id,

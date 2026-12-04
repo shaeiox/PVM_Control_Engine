@@ -12,11 +12,12 @@ using namespace std;
 //
 //   sbell vm <action> "<vm_key>UUID</vm_key>" "$Token"
 //
-// and a desktop's own uuid is a valid vm_key, so the whole pipeline
-// (confirmation, params XML, response checking, result message) lives
-// here once. Each command resolves its identifier within its own list
-// and hands the target over; 'noun' ("VM" / "Desktop") only shapes the
-// prompt and the messages.
+// and a desktop's or template's own uuid is a valid vm_key, so the whole
+// pipeline (confirmation, params XML, response checking, result message)
+// lives here once. Each command resolves its identifier within its own
+// list (or, for a UUID-shaped id, globally across families — see
+// ActionTargetResolver) and hands the target over; 'noun' ("VM" /
+// "Desktop" / "Template") only shapes the prompt and the messages.
 class PowerActionRunner {
 public:
     // True for the lifecycle actions both command families support.
@@ -32,7 +33,7 @@ public:
     // is returned untouched so CliApp can show its login hint.
     static string run(
         SbellClient& client,
-        const string& noun,     // "VM" / "Desktop"
+        const string& noun,     // "VM" / "Desktop" / "Template"
         const string& action,   // start/stop/pause/resume/reset/kill
         int number,             // row number, for prompt/messages
         const string& name,

@@ -1,6 +1,6 @@
 #include "VDIActionCommand.hpp"
 
-#include "IdentifierResolver.hpp"
+#include "ActionTarget.hpp"
 #include "PowerActionRunner.hpp"
 #include "VdiQuery.hpp"
 
@@ -30,30 +30,36 @@ string VDIActionCommand::execute() {
         return list.failureRaw;
     }
 
-    vector<Identifiable> items;
+    PowerFamily own{"Desktop", "vdis", "No virtual desktops found.", {}};
 
     for (const DesktopRecord& d : list.records) {
-        items.push_back({d.index, d.name, d.uuid});
+        own.items.push_back({d.index, d.name, d.uuid});
     }
 
-    // Throws with a helpful message when the identifier does not resolve.
-    int index = IdentifierResolver::resolve(
-        items,
-        id,
-        "Desktop",
-        "vdis",
-        "No virtual desktops found."
-    );
+    // Row numbers and names resolve within the desktop list; a
+    // UUID-shaped id may name an object in any family.
+    vector<PowerFamily> others;
 
-    const DesktopRecord& d = list.records[index];
+    if (ActionTargetResolver::usesGlobalSearch(id)) {
+        ActionTargetResolver::FamilyFetch fetched =
+            ActionTargetResolver::fetchOtherFamilies(client, own.noun);
+
+        if (!fetched.failureRaw.empty()) {
+            return fetched.failureRaw;
+        }
+
+        others = fetched.families;
+    }
+
+    PowerTarget target = ActionTargetResolver::resolve(own, others, id);
 
     return PowerActionRunner::run(
         client,
-        "Desktop",
+        target.noun,
         action,
-        d.index,
-        d.name,
-        d.uuid,
+        target.number,
+        target.name,
+        target.uuid,
         assumeYes
     );
 }

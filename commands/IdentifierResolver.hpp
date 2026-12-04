@@ -36,4 +36,23 @@ public:
         const string& listCommand,     // "vms" / "vdis"
         const string& emptyListMessage // e.g. "No virtual machines found."
     );
+
+    // True for purely digit ids (row numbers).
+    static bool isRowNumber(const string& id);
+
+    // True for ids that could be a UUID or UUID prefix rather than a
+    // row number or a name: at least 8 characters of hex digits and
+    // hyphens only. The power actions use it to decide whether the
+    // cross-family (global) uuid search is needed.
+    static bool looksLikeUuid(const string& id);
+
+    // The uuid stage of resolve(): full UUID (case-insensitive) or a
+    // prefix of at least 8 characters, matched against 'items'.
+    // Returns an index or -1 when nothing matches; throws on ambiguous
+    // matches. Exposed so the global uuid search can reuse it per family.
+    static int matchUuid(
+        const vector<Identifiable>& items,
+        const string& id,
+        const string& noun
+    );
 };
