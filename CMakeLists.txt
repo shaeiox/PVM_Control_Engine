@@ -24,10 +24,19 @@ add_executable(sbell-client
     commands/WhoAmICommand.cpp
     commands/ObjectsQuery.cpp
     commands/ListVMsCommand.cpp
+    commands/IdentifierResolver.cpp
+    commands/PowerActionRunner.cpp
+    commands/PowerArgs.cpp
+    commands/VdiQuery.cpp
     commands/VMCommand.cpp
     commands/VMActionCommand.cpp
     commands/VMStatusCommand.cpp
     commands/VMInfoCommand.cpp
+    commands/ListVDIsCommand.cpp
+    commands/VDICommand.cpp
+    commands/VDIActionCommand.cpp
+    commands/VDIStatusCommand.cpp
+    commands/VDITemplateCommand.cpp
     commands/ClusterCommand.cpp
 
     utils/Process.cpp
@@ -46,6 +55,7 @@ add_executable(parse-smoke
     commands/ListVMsCommand.cpp
     commands/VMStatusCommand.cpp
     commands/VMInfoCommand.cpp
+    commands/IdentifierResolver.cpp
     commands/ClusterCommand.cpp
 
     utils/Process.cpp

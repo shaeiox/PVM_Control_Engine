@@ -1,0 +1,290 @@
+#include "VdiQuery.hpp"
+
+#include "../utils/Format.hpp"
+#include "../utils/Xml.hpp"
+
+#include <string>
+#include <vector>
+
+using namespace std;
+
+namespace {
+
+string queryParams(const string& type) {
+    return "<params>"
+        "<query>/objects/object/*[type[text()='" + type + "']]</query>"
+        "</params>";
+}
+
+}
+
+const vector<string>& VdiQuery::desktopTypes() {
+    // Desktop families, in listing order. The lite type is verified
+    // against a live response; the rest are placeholders following the
+    // same naming pattern — VERIFY against the live system and fix the
+    // strings here (single change point). A wrong string yields zero
+    // records and is otherwise harmless.
+    static const vector<string> types = {
+        "pvm_desktop_lite_virtual_desktop",
+        "pvm_desktop_app_virtual_desktop",     // placeholder - VERIFY
+        "pvm_desktop_clone_virtual_desktop",   // placeholder - VERIFY
+        "pvm_desktop_link_virtual_desktop",    // placeholder - VERIFY
+    };
+
+    return types;
+}
+
+string VdiQuery::fetch(SbellClient& client, const string& type) {
+    return client.execute(
+        "user",
+        "objects",
+        queryParams(type)
+    );
+}
+
+bool VdiQuery::isSuccess(const string& xml) {
+    return xml.find("<status>success</status>") != string::npos;
+}
+
+VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
+    DesktopList result;
+
+    const vector<string>& types = desktopTypes();
+
+    for (size_t i = 0; i < types.size(); ++i) {
+        string xml = fetch(client, types[i]);
+
+        if (!isSuccess(xml)) {
+            if (i == 0) {
+                // The verified type failed (expired session, sbell
+                // problem, ...): surface the raw payload so CliApp can
+                // show its login hint or the error.
+                result.failureRaw = xml;
+
+                return result;
+            }
+
+            // Unverified placeholder type: ignore the failed family
+            // instead of breaking the whole listing.
+            continue;
+        }
+
+        vector<DesktopRecord> parsed = parseDesktops(xml);
+
+        result.records.insert(
+            result.records.end(),
+            parsed.begin(),
+            parsed.end()
+        );
+    }
+
+    // One numbering across the merged list, so `vdis`, `vdi status`,
+    // the template counts and `vdi <action>` always agree.
+    for (size_t i = 0; i < result.records.size(); ++i) {
+        result.records[i].index = (int) (i + 1);
+    }
+
+    return result;
+}
+
+VdiQuery::DesktopList VdiQuery::fetchTemplates(SbellClient& client) {
+    DesktopList result;
+
+    string xml = fetch(client, "pvm_desktop_template");
+
+    if (!isSuccess(xml)) {
+        result.failureRaw = xml;
+
+        return result;
+    }
+
+    result.records = parseDesktops(xml);
+
+    return result;
+}
+
+vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml) {
+    vector<DesktopRecord> result;
+
+    int index = 0;
+
+    for (
+        const string& block :
+        Xml::blocks(xml, "<pvm_desktop_obj>", "</pvm_desktop_obj>")
+    ) {
+        DesktopRecord d;
+
+        d.index = ++index;
+        d.raw = block;
+
+        // Top-level identity. The object's own <name> follows </uuid>;
+        // nested <name>-like tags of xobj_clist connections use different
+        // tag names (<cname>, <oside_name>), so they cannot interfere.
+        d.uuid = Xml::text(block, "uuid");
+
+        size_t afterUuid = Xml::after(block, "uuid");
+
+        d.name = afterUuid == string::npos
+            ? Xml::text(block, "name")
+            : Xml::text(block, "name", afterUuid);
+
+        // The object <type> follows <name>. Taking the first <type> in
+        // the block would hit the xobj_clist connections ("weak").
+        size_t afterName = Xml::after(block, "name");
+
+        d.type = afterName == string::npos
+            ? Xml::text(block, "type")
+            : Xml::text(block, "type", afterName);
+
+        // First <status> in the block is the object-level one.
+        d.objStatus = Xml::text(block, "status");
+
+        d.description = Xml::text(block, "description");
+        d.isEnabled = Xml::text(block, "is_enabled");
+
+        // Object-level <ha_enabled> comes before the cluster one.
+        d.haEnabled = Xml::text(block, "ha_enabled");
+
+        d.created = Xml::text(block, "created_datetime");
+        d.modified = Xml::text(block, "modified_datetime");
+        d.createMode = Xml::text(block, "create_mode");
+        d.computerName = Xml::text(block, "computer_name");
+
+        // Ownership & mappings (templates leave these empty).
+        d.userUuid = Xml::text(block, "user_uuid");
+        d.templateUuid = Xml::text(block, "template_uuid");
+        d.versionVkey = Xml::text(block, "version_vkey");
+
+        d.zoneId = Xml::text(
+            Xml::sub(block, "parent_info"),
+            "parent_id"
+        );
+
+        d.groupVersion = Xml::text(
+            Xml::sub(block, "group_version"),
+            "version"
+        );
+
+        // Session policies and usage counters. The exact <tag> probes
+        // keep <timeout> apart from <timeout_action> and <download>
+        // apart from <download_limit> (the closing '>' does not match).
+        d.timeout = Format::toLongLong(Xml::text(block, "timeout"));
+        d.timeoutAction = Xml::text(block, "timeout_action");
+
+        d.downloadLimit = Format::toLongLong(Xml::text(block, "download_limit"));
+        d.uploadLimit = Format::toLongLong(Xml::text(block, "upload_limit"));
+        d.useTimeLimit = Format::toLongLong(Xml::text(block, "use_time_limit"));
+
+        d.downloadUsage = Format::toLongLong(Xml::text(block, "download"));
+        d.uploadUsage = Format::toLongLong(Xml::text(block, "upload"));
+        d.useTimeUsage = Format::toLongLong(Xml::text(block, "use_time"));
+
+        d.ldapHasJoin = Xml::text(
+            Xml::sub(block, "ldap_info"),
+            "has_join"
+        );
+
+        // Connections: the user name, the zone name and the runtime
+        // attachments (only present while the desktop is running).
+        for (
+            const string& conn :
+            Xml::blocks(block, "<xobj_connection>", "</xobj_connection>")
+        ) {
+            const string cname = Xml::text(conn, "cname");
+
+            if (cname == "perm") {
+                d.userName = Xml::text(conn, "oside_name");
+            }
+            else if (cname == "parent") {
+                d.zoneName = Xml::text(conn, "oside_name");
+            }
+            else if (cname == "vnet-vm" || cname == "run-time") {
+                d.runtimeAttachments.push_back(
+                    Xml::text(conn, "oside_name")
+                    + " [" + Xml::text(conn, "oside_type") + "]"
+                );
+            }
+        }
+
+        // --- virtual_machine block ---
+        const string vm = Xml::sub(block, "virtual_machine");
+
+        d.baseUuid = Xml::text(vm, "base_uuid");
+
+        // Power state — <local_status> appears only once.
+        d.localStatus = Xml::text(vm, "local_status");
+
+        const string os = Xml::sub(vm, "os");
+
+        d.osType = Xml::text(os, "type");
+        d.osVersion = Xml::text(os, "version");
+        d.osArch = Xml::text(os, "architecture");
+
+        const string hardware = Xml::sub(vm, "hardware");
+
+        d.machineType = Xml::text(
+            Xml::sub(hardware, "emulated_machine"),
+            "type"
+        );
+
+        const string vcpu = Xml::sub(Xml::sub(hardware, "cpu"), "vcpu");
+
+        d.socket = Format::toInt(Xml::text(vcpu, "socket"));
+        d.core = Format::toInt(Xml::text(vcpu, "core"));
+        d.thread = Format::toInt(Xml::text(vcpu, "thread"));
+
+        // First <memory> in hardware is the provisioned one; the live
+        // usage lives in <vm_process><memory> below.
+        d.memoryMb = Format::toInt(
+            Xml::text(Xml::sub(hardware, "memory"), "size")
+        );
+
+        // Console (hardware/console) — passwords are never read.
+        const string console = Xml::sub(hardware, "console");
+
+        d.consoleType = Xml::text(console, "type");
+        d.consolePort = Xml::text(console, "port");
+        d.consoleBind = Xml::text(console, "bind_address");
+        d.consolePasswordEnable = Xml::text(console, "password_enable");
+        d.consoleBrokerActive = Xml::text(
+            Xml::sub(console, "broker_info"),
+            "active"
+        );
+
+        // Cluster — note <cluster_status> does not match the <cluster>
+        // probe, and the first <host> in <cluster> is the configured one.
+        const string cluster = Xml::sub(vm, "cluster");
+
+        d.autoStart = Xml::text(cluster, "auto_start");
+        d.alwaysOn = Xml::text(cluster, "always_on");
+        d.clusterHost = Xml::text(cluster, "host");
+
+        const string clusterStatus = Xml::sub(cluster, "cluster_status");
+
+        d.clusterStatus = Xml::text(clusterStatus, "status");
+        d.qemuVersion = Xml::text(clusterStatus, "qemu_version");
+        d.activeTask = Xml::text(
+            Xml::sub(clusterStatus, "task_state"),
+            "active_task"
+        );
+
+        // Live usage (0 while off).
+        const string process = Xml::sub(vm, "vm_process");
+
+        d.cpuUsage = Format::toDouble(Xml::text(process, "cpu_usage"));
+        d.memUsageBytes = Format::toLongLong(Xml::text(process, "memory"));
+
+        // Usage quota.
+        const string duration = Xml::sub(
+            Xml::sub(vm, "resource_quota"),
+            "duration_on"
+        );
+
+        d.quota = Format::toLongLong(Xml::text(duration, "quota"));
+        d.quotaType = Xml::text(duration, "quota_type");
+
+        result.push_back(d);
+    }
+
+    return result;
+}

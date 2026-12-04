@@ -1,7 +1,9 @@
 #include "SbellCommands.hpp"
 
 #include "ClusterCommand.hpp"
+#include "ListVDIsCommand.hpp"
 #include "ListVMsCommand.hpp"
+#include "VDICommand.hpp"
 #include "VMCommand.hpp"
 #include "WhoAmICommand.hpp"
 
@@ -13,6 +15,8 @@ bool SbellCommands::exists(const string& name) {
     return name == "whoami"
         || name == "vms"
         || name == "vm"
+        || name == "vdis"
+        || name == "vdi"
         || name == "cluster";
 }
 
@@ -31,6 +35,14 @@ unique_ptr<BaseCommand> SbellCommands::create(
 
     if (name == "vm") {
         return make_unique<VMCommand>(client, args);
+    }
+
+    if (name == "vdis") {
+        return make_unique<ListVDIsCommand>(client);
+    }
+
+    if (name == "vdi") {
+        return make_unique<VDICommand>(client, args);
     }
 
     if (name == "cluster") {
