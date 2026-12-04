@@ -116,6 +116,9 @@ public:
     // records. Fixing the table here is the single change point.
     static const vector<string>& desktopTypes();
 
+    // The template family type (single change point for the string).
+    static const string& templateType();
+
     // Runs the query for one type and returns sbell's raw response.
     static string fetch(SbellClient& client, const string& type);
 

@@ -12,11 +12,14 @@ using namespace std;
 //
 //   vdi status <id>                          one desktop in detail
 //   vdi template                             list desktop templates
+//   vdi template <id>                        one template in detail
+//   vdi template <action> <id> [--yes]       power action on a template
 //   vdi start|stop|pause|resume|reset|kill <id> [--yes]
 //
-// Power actions live here too, but resolve strictly within the desktop
-// list — `vm <action>` keeps resolving within the VM list, so a row
-// number always means what the matching list view shows.
+// Power actions resolve strictly within the desktop list (and template
+// actions within the template list) — `vm <action>` keeps resolving
+// within the VM list, so a row number always means what the matching
+// list view shows. Only a UUID-shaped id crosses families.
 //
 // 'args' is the full argv-style list: args[0] == "vdi".
 class VDICommand : public BaseCommand {
@@ -26,9 +29,13 @@ public:
     string execute() override;
 
 private:
-    // Validates the arguments of a power action and runs
+    // Validates the arguments of a desktop power action and runs
     // VDIActionCommand.
     string runPowerAction(const string& action);
+
+    // Validates the arguments of a template power action and runs
+    // VDITemplateActionCommand.
+    string runTemplatePowerAction();
 
     vector<string> args;
 };

@@ -48,6 +48,68 @@ string ambiguousError(
 
 }
 
+bool IdentifierResolver::isRowNumber(const string& id) {
+    return allDigits(id);
+}
+
+bool IdentifierResolver::looksLikeUuid(const string& id) {
+    if (id.size() < 8) {
+        return false;
+    }
+
+    for (char c : id) {
+        const bool hex = isdigit((unsigned char) c)
+            || (c >= 'a' && c <= 'f')
+            || (c >= 'A' && c <= 'F');
+
+        if (!hex && c != '-') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+int IdentifierResolver::matchUuid(
+    const vector<Identifiable>& items,
+    const string& id,
+    const string& noun
+) {
+    vector<int> matches;
+
+    // Full UUID (case-insensitive).
+    const string needle = Format::toLower(id);
+
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (Format::toLower(items[i].uuid) == needle) {
+            matches.push_back((int) i);
+        }
+    }
+
+    // UUID prefix — at least 8 characters, to stay unambiguous in
+    // practice (128-bit UUIDs share 8-char prefixes very rarely).
+    if (matches.empty() && id.size() >= 8) {
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (
+                Format::toLower(items[i].uuid)
+                    .rfind(needle, 0) == 0
+            ) {
+                matches.push_back((int) i);
+            }
+        }
+    }
+
+    if (matches.size() == 1) {
+        return matches[0];
+    }
+
+    if (matches.size() > 1) {
+        throw runtime_error(ambiguousError(id, items, matches, noun));
+    }
+
+    return -1;
+}
+
 int IdentifierResolver::resolve(
     const vector<Identifiable>& items,
     const string& id,
@@ -78,39 +140,18 @@ int IdentifierResolver::resolve(
         return (int) (number - 1);
     }
 
+    // 2) Full UUID or UUID prefix (shared with the global uuid search).
+    int uuidMatch = matchUuid(items, id, noun);
+
+    if (uuidMatch >= 0) {
+        return uuidMatch;
+    }
+
+    // 3a) Exact name.
     const string needle = Format::toLower(id);
 
     vector<int> matches;
 
-    // 2a) Full UUID (case-insensitive).
-    for (size_t i = 0; i < items.size(); ++i) {
-        if (Format::toLower(items[i].uuid) == needle) {
-            matches.push_back((int) i);
-        }
-    }
-
-    // 2b) UUID prefix — at least 8 characters, to stay unambiguous in
-    // practice (128-bit UUIDs share 8-char prefixes very rarely).
-    if (matches.empty() && id.size() >= 8) {
-        for (size_t i = 0; i < items.size(); ++i) {
-            if (
-                Format::toLower(items[i].uuid)
-                    .rfind(needle, 0) == 0
-            ) {
-                matches.push_back((int) i);
-            }
-        }
-    }
-
-    if (matches.size() == 1) {
-        return matches[0];
-    }
-
-    if (matches.size() > 1) {
-        throw runtime_error(ambiguousError(id, items, matches, noun));
-    }
-
-    // 3a) Exact name.
     for (size_t i = 0; i < items.size(); ++i) {
         if (items[i].name == id) {
             matches.push_back((int) i);
