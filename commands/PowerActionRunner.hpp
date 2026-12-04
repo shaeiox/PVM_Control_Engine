@@ -1,0 +1,42 @@
+#pragma once
+
+#include "../client/SbellClient.hpp"
+
+#include <string>
+
+using namespace std;
+
+// The single power-action engine behind `vm <action>` and `vdi <action>`.
+//
+// sbell exposes one action endpoint for both object families:
+//
+//   sbell vm <action> "<vm_key>UUID</vm_key>" "$Token"
+//
+// and a desktop's own uuid is a valid vm_key, so the whole pipeline
+// (confirmation, params XML, response checking, result message) lives
+// here once. Each command resolves its identifier within its own list
+// and hands the target over; 'noun' ("VM" / "Desktop") only shapes the
+// prompt and the messages.
+class PowerActionRunner {
+public:
+    // True for the lifecycle actions both command families support.
+    static bool isPowerAction(const string& action);
+
+    // Asks for confirmation when the action is destructive (kill/reset/
+    // stop) and 'assumeYes' is false, runs the action against 'uuid' and
+    // returns the result message.
+    //
+    // Throws runtime_error("Action aborted.") at the prompt (EOF counts
+    // as "no", so scripts must pass --yes), and runtime_error with the
+    // raw sbell response when the action fails. An UnAuthorized response
+    // is returned untouched so CliApp can show its login hint.
+    static string run(
+        SbellClient& client,
+        const string& noun,     // "VM" / "Desktop"
+        const string& action,   // start/stop/pause/resume/reset/kill
+        int number,             // row number, for prompt/messages
+        const string& name,
+        const string& uuid,     // resolved from the server, never user input
+        bool assumeYes
+    );
+};

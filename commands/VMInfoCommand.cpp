@@ -1,5 +1,7 @@
 #include "VMInfoCommand.hpp"
 
+#include "IdentifierResolver.hpp"
+
 #include "../utils/Format.hpp"
 #include "../utils/Xml.hpp"
 
@@ -9,45 +11,6 @@
 #include <vector>
 
 using namespace std;
-
-namespace {
-
-bool allDigits(const string& value) {
-    if (value.empty()) {
-        return false;
-    }
-
-    for (char c : value) {
-        if (!isdigit((unsigned char) c)) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-// Builds the "N candidates" error when an identifier matches several VMs.
-string ambiguousError(
-    const string& id,
-    const vector<VmRecord>& vms,
-    const vector<int>& matches
-) {
-    string message =
-        "Ambiguous identifier '" + id + "' matches "
-        + to_string(matches.size()) + " VMs:";
-
-    for (int index : matches) {
-        message += "\n  #" + to_string(vms[index].index)
-            + "  " + vms[index].name
-            + "  (" + vms[index].uuid + ")";
-    }
-
-    message += "\nUse the row number or the full UUID.";
-
-    return message;
-}
-
-}
 
 VMInfoCommand::VMInfoCommand(
     SbellClient& client,
@@ -76,98 +39,26 @@ string VMInfoCommand::execute() {
 }
 
 int VMInfoCommand::resolve(const vector<VmRecord>& vms, const string& id) {
-    if (vms.empty()) {
-        throw runtime_error(
-            "No virtual machines found."
-        );
-    }
-
     if (id.empty()) {
         throw runtime_error(
             "Usage: sbell-client vm info <number|uuid|name>"
         );
     }
 
-    // 1) Row number from `vms` / `vm-status`.
-    if (allDigits(id)) {
-        long number = stol(id);
+    vector<Identifiable> items;
 
-        if (number < 1 || number > (long) vms.size()) {
-            throw runtime_error(
-                "No VM with number " + id
-                + " (available: 1.." + to_string(vms.size()) + ")."
-                + " Run 'sbell-client vms' to list them."
-            );
-        }
-
-        return (int) (number - 1);
+    for (const VmRecord& vm : vms) {
+        items.push_back({vm.index, vm.name, vm.uuid});
     }
 
-    const string needle = Format::toLower(id);
-
-    vector<int> matches;
-
-    // 2a) Full UUID (case-insensitive).
-    for (size_t i = 0; i < vms.size(); ++i) {
-        if (Format::toLower(vms[i].uuid) == needle) {
-            matches.push_back((int) i);
-        }
-    }
-
-    // 2b) UUID prefix — at least 8 characters, to stay unambiguous in
-    // practice (128-bit UUIDs share 8-char prefixes very rarely).
-    if (matches.empty() && id.size() >= 8) {
-        for (size_t i = 0; i < vms.size(); ++i) {
-            if (
-                Format::toLower(vms[i].uuid)
-                    .rfind(needle, 0) == 0
-            ) {
-                matches.push_back((int) i);
-            }
-        }
-    }
-
-    if (matches.size() == 1) {
-        return matches[0];
-    }
-
-    if (matches.size() > 1) {
-        throw runtime_error(ambiguousError(id, vms, matches));
-    }
-
-    // 3a) Exact name.
-    for (size_t i = 0; i < vms.size(); ++i) {
-        if (vms[i].name == id) {
-            matches.push_back((int) i);
-        }
-    }
-
-    if (matches.size() == 1) {
-        return matches[0];
-    }
-
-    if (matches.size() > 1) {
-        throw runtime_error(ambiguousError(id, vms, matches));
-    }
-
-    // 3b) Case-insensitive name.
-    for (size_t i = 0; i < vms.size(); ++i) {
-        if (Format::toLower(vms[i].name) == needle) {
-            matches.push_back((int) i);
-        }
-    }
-
-    if (matches.size() == 1) {
-        return matches[0];
-    }
-
-    if (matches.size() > 1) {
-        throw runtime_error(ambiguousError(id, vms, matches));
-    }
-
-    throw runtime_error(
-        "No VM matches '" + id + "'."
-        + " Run 'sbell-client vms' to list them."
+    // Same matching order and same error messages as before; the shared
+    // resolver also serves the VDI commands.
+    return IdentifierResolver::resolve(
+        items,
+        id,
+        "VM",
+        "vms",
+        "No virtual machines found."
     );
 }
 
