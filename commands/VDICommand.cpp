@@ -18,7 +18,8 @@ namespace {
 
 string usage() {
     return "Usage: sbell-client vdi "
-        "<status|template|start|stop|pause|resume|reset|kill> [id] [--yes]";
+        "<status|template|start|stop|pause|resume|reset|kill> [id] [--yes]\n"
+        "       sbell-client vdi <number|uuid|name>";
 }
 
 }
@@ -66,6 +67,14 @@ string VDICommand::execute() {
 
     if (PowerActionRunner::isPowerAction(subcommand)) {
         return runPowerAction(subcommand);
+    }
+
+    // Bare identifier shorthand: `vdi <number|uuid|name>` is exactly
+    // `vdi status <...>`. Anything that is not one of the keywords
+    // above (status / template / the actions) and is the only
+    // remaining argument is treated as a desktop id.
+    if (args.size() == 2) {
+        return VDIStatusCommand(client, subcommand).execute();
     }
 
     throw runtime_error(usage());
