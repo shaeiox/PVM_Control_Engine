@@ -21,6 +21,10 @@ struct Identifiable {
 //   1. row number
 //   2. full UUID, then a UUID prefix of at least 8 characters
 //   3. exact name, then case-insensitive name
+// An all-digit id that is out of range as a row number but could still
+// be an all-digit uuid prefix (8+ hex digits) falls through to the
+// uuid/name paths; ids too long to ever be a row number skip it
+// entirely, so stol() never sees absurd input.
 // Ambiguous matches throw with the list of candidates instead of
 // guessing; error messages name the family via 'noun' and hint the
 // listing command via 'listCommand'.
