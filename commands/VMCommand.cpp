@@ -16,7 +16,8 @@ namespace {
 
 string usage() {
     return "Usage: sbell-client vm "
-        "<status|info|start|stop|pause|resume|reset|kill> [id] [--yes]";
+        "<status|info|start|stop|pause|resume|reset|kill> [id] [--yes]\n"
+        "       sbell-client vm <number|uuid|name>";
 }
 
 }
@@ -38,6 +39,15 @@ string VMCommand::execute() {
     const string& action = args[1];
 
     if (action == "status") {
+        // The status view is the table of ALL VMs; a single VM in
+        // detail is `vm <id>` or `vm info <id>`, so extra arguments
+        // here are a mistake, not something to silently ignore.
+        if (args.size() != 2) {
+            throw runtime_error(
+                "Usage: sbell-client vm status"
+            );
+        }
+
         return VMStatusCommand(client).execute();
     }
 
@@ -53,6 +63,13 @@ string VMCommand::execute() {
 
     if (PowerActionRunner::isPowerAction(action)) {
         return runPowerAction(action);
+    }
+
+    // Bare identifier shorthand: `vm <number|uuid|name>` is exactly
+    // `vm info <...>`. Anything that is not one of the keywords above
+    // and is the only remaining argument is treated as a VM id.
+    if (args.size() == 2) {
+        return VMInfoCommand(client, action).execute();
     }
 
     throw runtime_error(usage());
