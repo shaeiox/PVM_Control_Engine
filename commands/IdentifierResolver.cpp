@@ -10,6 +10,11 @@ using namespace std;
 
 namespace {
 
+// Ids longer than this can never be a row number; the length guard also
+// keeps absurd all-digit input away from stol(), which would otherwise
+// throw an unreadable out_of_range("stol").
+constexpr size_t kMaxRowNumberDigits = 18;
+
 bool allDigits(const string& value) {
     if (value.empty()) {
         return false;
@@ -126,18 +131,23 @@ int IdentifierResolver::resolve(
     }
 
     // 1) Row number from the list view.
-    if (allDigits(id)) {
+    if (allDigits(id) && id.size() <= kMaxRowNumberDigits) {
         long number = stol(id);
 
-        if (number < 1 || number > (long) items.size()) {
+        if (number >= 1 && number <= (long) items.size()) {
+            return (int) (number - 1);
+        }
+
+        // Out of range. Keep the number error — unless the id could
+        // still be a uuid prefix that happens to be all digits (hex
+        // 0-9), in which case the uuid/name paths below get a chance.
+        if (!looksLikeUuid(id)) {
             throw runtime_error(
                 "No " + noun + " with number " + id
                 + " (available: 1.." + to_string(items.size()) + ")."
                 + " Run 'sbell-client " + listCommand + "' to list them."
             );
         }
-
-        return (int) (number - 1);
     }
 
     // 2) Full UUID or UUID prefix (shared with the global uuid search).
