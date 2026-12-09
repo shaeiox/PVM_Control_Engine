@@ -29,7 +29,12 @@ string shortType(const string& type) {
         out = out.substr(0, out.size() - suffix.size());
     }
 
-    return out.empty() ? type : out;
+    // Default desktop is treated as clone
+    if (out.empty() || out == "virtual_desktop") {
+        return "clone";
+    }
+
+    return out;
 }
 
 // Resolved TEMPLATE cell for one desktop: the template name when known,
