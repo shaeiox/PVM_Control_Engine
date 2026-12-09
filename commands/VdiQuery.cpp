@@ -25,6 +25,7 @@ const vector<string>& VdiQuery::desktopTypes() {
     // strings here (single change point). A wrong string yields zero
     // records and is otherwise harmless.
     static const vector<string> types = {
+        "pvm_desktop_virtual_desktop",
         "pvm_desktop_lite_virtual_desktop",
         "pvm_desktop_app_virtual_desktop",     // placeholder - VERIFY
         "pvm_desktop_clone_virtual_desktop",   // placeholder - VERIFY
