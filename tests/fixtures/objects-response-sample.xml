@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response>
+<status>success</status>
+<pvm_vmm_obj>
+  <uuid>8f14e45f-ceea-467f-a8b5-0e6f0f7a1b2c</uuid>
+  <name>Oracle</name>
+  <status>normal</status>
+  <description>Oracle DB node</description>
+  <is_enabled>yes</is_enabled>
+  <ha_enabled>no</ha_enabled>
+  <created_datetime>2025-01-01 10:00:00</created_datetime>
+  <modified_datetime>2025-02-01 11:00:00</modified_datetime>
+  <os><type>linux</type><version>9.4</version><architecture>x86_64</architecture></os>
+  <emulated_machine><type>q35</type></emulated_machine>
+  <cpu><vcpu><socket>2</socket><core>4</core><thread>1</thread></vcpu></cpu>
+  <memory><size>16384</size></memory>
+  <local_status>started</local_status>
+  <cluster><status>online</status><host>node-1</host><cluster_status><qemu_version>8.2.0</qemu_version></cluster_status></cluster>
+  <vm_process><cpu_usage>12.50</cpu_usage><memory>2147483648</memory></vm_process>
+  <console><type>vnc</type><port>5901</port><bind_address>0.0.0.0</bind_address></console>
+  <disk_manager><disk_list>
+    <disk><name>root</name><media>disk</media><controller>virtio</controller><slot>0</slot><create_params><disk_format>qcow2</disk_format><total_size>53687091200</total_size></create_params></disk>
+  </disk_list></disk_manager>
+  <net_adaptor_list>
+    <net_adaptor><name>eth0</name><device>virtio</device><macaddr>52:54:00:aa:bb:cc</macaddr><vswitch>vs0</vswitch></net_adaptor>
+  </net_adaptor_list>
+</pvm_vmm_obj>
+<pvm_vmm_obj>
+  <uuid>1a2b3c4d-0000-1111-2222-333344445555</uuid>
+  <name>cal-market</name>
+  <status>normal</status>
+  <description></description>
+  <is_enabled>yes</is_enabled>
+  <ha_enabled>no</ha_enabled>
+  <created_datetime>2025-01-02 10:00:00</created_datetime>
+  <modified_datetime>2025-01-02 10:00:00</modified_datetime>
+  <os><type>linux</type><version>8.9</version><architecture>x86_64</architecture></os>
+  <emulated_machine><type>q35</type></emulated_machine>
+  <cpu><vcpu><socket>1</socket><core>2</core><thread>2</thread></vcpu></cpu>
+  <memory><size>4096</size></memory>
+  <local_status>off</local_status>
+  <cluster><status>online</status><host>node-1</host><cluster_status><qemu_version>8.2.0</qemu_version></cluster_status></cluster>
+  <vm_process><cpu_usage>0</cpu_usage><memory>0</memory></vm_process>
+  <console><type>vnc</type><port>5902</port><bind_address>0.0.0.0</bind_address></console>
+  <disk_manager><disk_list/></disk_manager>
+  <net_adaptor_list/>
+</pvm_vmm_obj>
+<sball-config>
+  <version>3</version><two_nodes_cluster>no</two_nodes_cluster>
+  <node>
+    <node-state>up</node-state><sball-state>quorate</sball-state>
+    <release_info><version>7.2.22</version><date>2025-03-01</date></release_info>
+    <id>1</id><name>node-1</name><domain>lab</domain><ip>10.0.0.1</ip><port>443</port><sball_port>7443</sball_port>
+    <resource_usage>
+      <uptime>86400</uptime>
+      <load_average_1m>0.10</load_average_1m><load_average_5m>0.20</load_average_5m><load_average_15m>0.30</load_average_15m>
+      <total_memory>68719476736</total_memory><free_memory>34359738368</free_memory>
+      <cpu/><cpu/><cpu/><cpu/>
+      <root><total>107374182400</total><free>53687091200</free></root>
+    </resource_usage>
+  </node>
+</sball-config>
+</response>
