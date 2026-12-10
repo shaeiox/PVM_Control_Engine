@@ -6,11 +6,11 @@
 //
 // Usage: parse-smoke <exported-response.xml>
 
-#include "../commands/ClusterCommand.hpp"
-#include "../commands/ListVMsCommand.hpp"
-#include "../commands/ObjectsQuery.hpp"
-#include "../commands/VMInfoCommand.hpp"
-#include "../commands/VMStatusCommand.hpp"
+#include <pvm/cli/ClusterCommand.hpp>
+#include <pvm/cli/ListVMsCommand.hpp>
+#include <pvm/sbell/ObjectsQuery.hpp>
+#include <pvm/cli/VMInfoCommand.hpp>
+#include <pvm/cli/VMStatusCommand.hpp>
 
 #include <fstream>
 #include <iostream>
@@ -49,39 +49,39 @@ int main(int argc, char* argv[]) {
 
     const string xml = buffer.str();
 
-    if (!ObjectsQuery::isSuccess(xml)) {
+    if (!pvm::ObjectsQuery::isSuccess(xml)) {
         return fail("response is not a success payload");
     }
 
-    vector<VmRecord> vms = ObjectsQuery::parseVms(xml);
+    vector<pvm::VmRecord> vms = pvm::ObjectsQuery::parseVms(xml);
 
     if (vms.empty()) {
         return fail("no VMs parsed");
     }
 
-    cout << ListVMsCommand::format(vms) << endl << endl;
-    cout << VMStatusCommand::format(vms) << endl << endl;
+    cout << pvm::ListVMsCommand::format(vms) << endl << endl;
+    cout << pvm::VMStatusCommand::format(vms) << endl << endl;
 
     try {
         // Resolve by row number.
-        int byNumber = VMInfoCommand::resolve(vms, "1");
+        int byNumber = pvm::VMInfoCommand::resolve(vms, "1");
 
         if (byNumber != 0) {
             return fail("'1' should resolve to index 0");
         }
 
-        cout << VMInfoCommand::formatDetail(vms[byNumber]) << endl << endl;
+        cout << pvm::VMInfoCommand::formatDetail(vms[byNumber]) << endl << endl;
 
         // Resolve by name and by UUID must agree.
-        int byName = VMInfoCommand::resolve(vms, "Oracle");
-        int byUuid = VMInfoCommand::resolve(vms, vms[byName].uuid);
+        int byName = pvm::VMInfoCommand::resolve(vms, "Oracle");
+        int byUuid = pvm::VMInfoCommand::resolve(vms, vms[byName].uuid);
 
         if (byName != byUuid) {
             return fail("name/uuid resolution mismatch");
         }
 
         // UUID prefix (>= 8 chars).
-        int byPrefix = VMInfoCommand::resolve(
+        int byPrefix = pvm::VMInfoCommand::resolve(
             vms,
             vms[byName].uuid.substr(0, 8)
         );
@@ -91,21 +91,21 @@ int main(int argc, char* argv[]) {
         }
 
         // Case-insensitive name.
-        int byLowerName = VMInfoCommand::resolve(vms, "oracle");
+        int byLowerName = pvm::VMInfoCommand::resolve(vms, "oracle");
 
         if (byLowerName != byName) {
             return fail("case-insensitive name resolution mismatch");
         }
 
         // Edge case: VM with an empty <disk_list/>.
-        int emptyDisks = VMInfoCommand::resolve(vms, "cal-market");
+        int emptyDisks = pvm::VMInfoCommand::resolve(vms, "cal-market");
 
-        cout << VMInfoCommand::formatDetail(vms[emptyDisks]) << endl << endl;
+        cout << pvm::VMInfoCommand::formatDetail(vms[emptyDisks]) << endl << endl;
 
         // A running VM shows live usage.
-        const VmRecord* running = nullptr;
+        const pvm::VmRecord* running = nullptr;
 
-        for (const VmRecord& vm : vms) {
+        for (const pvm::VmRecord& vm : vms) {
             if (vm.localStatus == "started") {
                 running = &vm;
                 break;
@@ -116,13 +116,13 @@ int main(int argc, char* argv[]) {
             return fail("expected at least one started VM in the sample");
         }
 
-        cout << VMInfoCommand::formatDetail(*running) << endl << endl;
+        cout << pvm::VMInfoCommand::formatDetail(*running) << endl << endl;
 
         // Unknown identifier must throw.
         bool threw = false;
 
         try {
-            VMInfoCommand::resolve(vms, "does-not-exist");
+            pvm::VMInfoCommand::resolve(vms, "does-not-exist");
         }
         catch (const exception&) {
             threw = true;
@@ -136,7 +136,7 @@ int main(int argc, char* argv[]) {
         threw = false;
 
         try {
-            VMInfoCommand::resolve(
+            pvm::VMInfoCommand::resolve(
                 vms,
                 to_string(vms.size() + 1)
             );
@@ -153,17 +153,17 @@ int main(int argc, char* argv[]) {
         return fail(string("resolve/formatDetail: ") + e.what());
     }
 
-    ClusterNode node;
+    pvm::ClusterNode node;
 
-    if (!ClusterCommand::parseConfig(xml, node)) {
+    if (!pvm::ClusterCommand::parseConfig(xml, node)) {
         return fail("<sball-config> not found");
     }
 
-    cout << ClusterCommand::format(node) << endl;
+    cout << pvm::ClusterCommand::format(node) << endl;
 
     int started = 0;
 
-    for (const VmRecord& vm : vms) {
+    for (const pvm::VmRecord& vm : vms) {
         if (vm.localStatus == "started") {
             ++started;
         }
