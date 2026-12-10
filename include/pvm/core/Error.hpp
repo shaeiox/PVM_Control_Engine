@@ -1,0 +1,21 @@
+#pragma once
+
+#include <stdexcept>
+
+namespace pvm {
+
+// Thrown when sbell has no valid session for our token (expired or
+// revoked). SbellClient::execute() classifies the response and throws
+// this; main() reports it with its usual "Error: ..." line and exit 1.
+//
+// The message is the user-facing hint and matches the wording the CLI
+// has always shown for expired sessions.
+class SessionExpired : public std::runtime_error {
+public:
+    SessionExpired()
+        : std::runtime_error(
+            "UnAuthorized. Please run 'pce login <username>' first."
+        ) {}
+};
+
+}
