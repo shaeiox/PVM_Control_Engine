@@ -17,9 +17,12 @@ namespace {
 
 // True for actions that can damage state and must be confirmed.
 bool isDestructive(const string& action) {
-    return action == "kill"
+    return action == "start"
+        || action == "stop"
+        || action == "pause"
+        || action == "resume"
         || action == "reset"
-        || action == "stop";
+        || action == "kill";
 }
 
 // Asks "<action> VM #3 'Oracle'? [y/N]" on stdin.
