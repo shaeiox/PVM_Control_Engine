@@ -1,0 +1,18 @@
+<!-- Synthetic data only; no real inventory or credentials. -->
+<response>
+  <status>success</status>
+  <pvm_vmm_obj>
+    <uuid>11111111-1111-1111-1111-111111111111</uuid>
+    <name>Oracle</name>
+    <virtual_machine><local_status>started</local_status></virtual_machine>
+  </pvm_vmm_obj>
+  <pvm_vmm_obj>
+    <uuid>22222222-2222-2222-2222-222222222222</uuid>
+    <name>cal-market</name>
+    <virtual_machine>
+      <local_status>off</local_status>
+      <disk_manager><disk_list/></disk_manager>
+    </virtual_machine>
+  </pvm_vmm_obj>
+  <sball-config><node><name>synthetic-test-node</name><id>test-node-1</id></node></sball-config>
+</response>

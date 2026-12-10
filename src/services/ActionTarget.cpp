@@ -1,3 +1,4 @@
+#include <pvm/logging/Logger.hpp>
 #include <pvm/services/ActionTarget.hpp>
 
 #include <pvm/sbell/ObjectsQuery.hpp>
@@ -76,12 +77,14 @@ ActionTargetResolver::FamilyFetch ActionTargetResolver::fetchOtherFamilies(
     SbellClient& client,
     const string& excludeNoun
 ) {
+    LogSpan fetch("target.fetch_other_families", LogLevel::Debug);
     FamilyFetch result;
 
     if (excludeNoun != "VM") {
         string xml = ObjectsQuery::fetch(client);
 
         if (!SbellClient::isSuccess(xml)) {
+            fetch.finish("failed");
             result.failureRaw = xml;
 
             return result;
@@ -94,6 +97,7 @@ ActionTargetResolver::FamilyFetch ActionTargetResolver::fetchOtherFamilies(
         VdiQuery::DesktopList list = VdiQuery::fetchAllDesktops(client);
 
         if (!list.failureRaw.empty()) {
+            fetch.finish("failed");
             result.failureRaw = list.failureRaw;
 
             return result;
@@ -111,6 +115,8 @@ ActionTargetResolver::FamilyFetch ActionTargetResolver::fetchOtherFamilies(
             result.families.push_back(
                 templateFamilyFromRecords(list.records)
             );
+        } else {
+            Logger::instance().event(LogLevel::Warn, "inventory.template_search_skipped");
         }
     }
 
@@ -122,6 +128,7 @@ PowerTarget ActionTargetResolver::resolve(
     const vector<PowerFamily>& others,
     const string& id
 ) {
+    LogSpan resolveSpan("target.resolve", LogLevel::Debug);
     if (usesGlobalSearch(id)) {
         // Own family first, then the others — uuids are unique across
         // families, so the first unique hit is the target.

@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/ListVMsCommand.hpp>
 
 #include <pvm/core/Format.hpp>
@@ -12,15 +14,16 @@ namespace pvm {
 string ListVMsCommand::execute() {
     string xml = ObjectsQuery::fetch(client);
 
-    // Error payloads go out untouched so the user sees exactly what sbell said.
+    // Preserve the backend diagnostic, but propagate failure to the CLI exit status.
     if (!SbellClient::isSuccess(xml)) {
-        return xml;
+        throw BackendFailure(xml);
     }
 
     return format(ObjectsQuery::parseVms(xml));
 }
 
 string ListVMsCommand::format(const vector<VmRecord>& vms) {
+    LogSpan formatting("output.format", LogLevel::Debug);
     if (vms.empty()) {
         return "No virtual machines found.";
     }

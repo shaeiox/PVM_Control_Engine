@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/ClusterCommand.hpp>
 
 #include <pvm/sbell/ObjectsQuery.hpp>
@@ -18,9 +20,9 @@ namespace pvm {
 string ClusterCommand::execute() {
     string xml = ObjectsQuery::fetch(client);
 
-    // Error payloads go out untouched so the user sees exactly what sbell said.
+    // Preserve the backend diagnostic, but propagate failure to the CLI exit status.
     if (!SbellClient::isSuccess(xml)) {
-        return xml;
+        throw BackendFailure(xml);
     }
 
     ClusterNode node;
@@ -35,9 +37,11 @@ string ClusterCommand::execute() {
 }
 
 bool ClusterCommand::parseConfig(const string& xml, ClusterNode& out) {
+    LogSpan parse("cluster.parse", LogLevel::Debug, {{"response_bytes", xml.size()}});
     const string cfg = Xml::sub(xml, "sball-config");
 
     if (cfg.empty()) {
+        parse.finish("failed");
         return false;
     }
 
@@ -49,6 +53,7 @@ bool ClusterCommand::parseConfig(const string& xml, ClusterNode& out) {
     vector<string> nodes = Xml::blocks(cfg, "<node>", "</node>");
 
     if (nodes.empty()) {
+        parse.finish("failed");
         return false;
     }
 
@@ -100,6 +105,7 @@ bool ClusterCommand::parseConfig(const string& xml, ClusterNode& out) {
 }
 
 string ClusterCommand::format(const ClusterNode& node) {
+    LogSpan formatting("output.format", LogLevel::Debug);
     ostringstream out;
 
     out << "Cluster / node status\n";

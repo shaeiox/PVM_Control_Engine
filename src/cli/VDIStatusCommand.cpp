@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/VDIStatusCommand.hpp>
 
 #include <pvm/core/IdentifierResolver.hpp>
@@ -26,9 +28,9 @@ VDIStatusCommand::VDIStatusCommand(
 string VDIStatusCommand::execute() {
     VdiQuery::DesktopList list = VdiQuery::fetchAllDesktops(client);
 
-    // Error payloads go out untouched so the user sees exactly what sbell said.
+    // Preserve the backend diagnostic, but propagate failure to the CLI exit status.
     if (!list.failureRaw.empty()) {
-        return list.failureRaw;
+        throw BackendFailure(list.failureRaw);
     }
 
     vector<Identifiable> items;
@@ -70,6 +72,7 @@ string VDIStatusCommand::formatDetail(
     const DesktopRecord& d,
     const string& templateName
 ) {
+    LogSpan formatting("output.format", LogLevel::Debug);
     ostringstream out;
 
     // Templates share this view; ownership lines make no sense there.

@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <pvm/core/Error.hpp>
 
 #include <pvm/auth/Login.hpp>
 
@@ -16,6 +18,7 @@ string Login::authenticate(
     const string& username,
     const string& password
 ) {
+    LogSpan authentication("auth.login", LogLevel::Info);
     string params =
         "<params>"
         "<username>" + Xml::escape(username) + "</username>"

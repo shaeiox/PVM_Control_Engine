@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/ListVDIsCommand.hpp>
 
 #include <pvm/core/Format.hpp>
@@ -59,9 +61,9 @@ string templateLabel(
 string ListVDIsCommand::execute() {
     VdiQuery::DesktopList desktops = VdiQuery::fetchAllDesktops(client);
 
-    // Error payloads go out untouched so the user sees exactly what sbell said.
+    // Preserve the backend diagnostic, but propagate failure to the CLI exit status.
     if (!desktops.failureRaw.empty()) {
-        return desktops.failureRaw;
+        throw BackendFailure(desktops.failureRaw);
     }
 
     // Template names for the TEMPLATE column. A failed template query
@@ -82,6 +84,7 @@ string ListVDIsCommand::format(
     const vector<DesktopRecord>& desktops,
     const map<string, string>& templateNames
 ) {
+    LogSpan formatting("output.format", LogLevel::Debug);
     if (desktops.empty()) {
         return "No virtual desktops found.";
     }
