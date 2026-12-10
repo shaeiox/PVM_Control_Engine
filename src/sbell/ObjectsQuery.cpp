@@ -1,3 +1,4 @@
+#include <pvm/logging/Logger.hpp>
 #include <pvm/sbell/ObjectsQuery.hpp>
 
 #include <pvm/core/Convert.hpp>
@@ -13,19 +14,23 @@ using namespace std;
 namespace pvm {
 
 string ObjectsQuery::fetch(SbellClient& client) {
+    LogSpan fetch("inventory.fetch", LogLevel::Debug, {{"family", "VM"}});
     const string params =
         string("<params><query>/objects/object/*[type[text()='")
         + sbell::kTypeVm
         + "']]</query></params>";
 
-    return client.execute(
+    string response = client.execute(
         sbell::kModuleUser,
         sbell::kCmdObjects,
         params
     );
+    fetch.finish(SbellClient::isSuccess(response) ? "success" : "failed");
+    return response;
 }
 
 vector<VmRecord> ObjectsQuery::parseVms(const string& xml) {
+    LogSpan parse("inventory.parse", LogLevel::Debug, {{"family", "VM"}, {"response_bytes", xml.size()}});
     vector<VmRecord> result;
 
     int index = 0;
@@ -143,6 +148,7 @@ vector<VmRecord> ObjectsQuery::parseVms(const string& xml) {
         result.push_back(vm);
     }
 
+    parse.finish("success", {{"record_count", result.size()}});
     return result;
 }
 

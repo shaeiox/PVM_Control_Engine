@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <pvm/core/Error.hpp>
 #include <pvm/services/PowerActionRunner.hpp>
 
 #include <pvm/core/Format.hpp>
@@ -33,6 +35,7 @@ void confirm(
     int number,
     const string& name
 ) {
+    LogSpan wait("confirmation.wait", LogLevel::Info);
     cout << action << " " << noun << " #" << number << " '" << name
         << "'? [y/N] " << flush;
 
@@ -40,13 +43,15 @@ void confirm(
 
     // EOF (e.g. a script without --yes) counts as "no".
     if (!getline(cin, answer)) {
-        throw runtime_error("Action aborted.");
+        wait.finish("cancelled");
+        throw ActionCancelled();
     }
 
     const string trimmed = Format::toLower(Xml::trim(answer));
 
     if (trimmed != "y" && trimmed != "yes") {
-        throw runtime_error("Action aborted.");
+        wait.finish("cancelled");
+        throw ActionCancelled();
     }
 }
 
@@ -89,10 +94,9 @@ string PowerActionRunner::execute(
     const string& id,
     bool assumeYes
 ) {
-    // Error payloads go out untouched so the user sees exactly what
-    // sbell said.
+    LogSpan preparation("action.prepare", LogLevel::Debug, {{"action", action}});
     if (!fetchFailure.empty()) {
-        return fetchFailure;
+        throw BackendFailure(fetchFailure);
     }
 
     // Row numbers and names resolve within the caller's own list; a
@@ -105,7 +109,7 @@ string PowerActionRunner::execute(
             ActionTargetResolver::fetchOtherFamilies(client, own.noun);
 
         if (!fetched.failureRaw.empty()) {
-            return fetched.failureRaw;
+            throw BackendFailure(fetched.failureRaw);
         }
 
         others = fetched.families;
@@ -113,6 +117,7 @@ string PowerActionRunner::execute(
 
     PowerTarget target = ActionTargetResolver::resolve(own, others, id);
 
+    preparation.finish();
     return run(
         client,
         target.noun,
@@ -133,8 +138,15 @@ string PowerActionRunner::run(
     const string& uuid,
     bool assumeYes
 ) {
-    if (!assumeYes && isDestructive(action)) {
-        confirm(noun, action, number, name);
+    // UUID is stable; user names and row identifiers are deliberately omitted.
+    LogSpan operation("action", LogLevel::Info,
+        {{"action", action}, {"family", noun}, {"target_uuid", uuid},
+         {"confirmation", assumeYes ? "assume_yes" : "interactive"}});
+    try {
+        if (!assumeYes && isDestructive(action)) confirm(noun, action, number, name);
+    } catch (const ActionCancelled&) {
+        operation.finish("cancelled");
+        throw;
     }
 
     string response = client.execute(
@@ -144,15 +156,16 @@ string PowerActionRunner::run(
     );
 
     if (!SbellClient::isSuccess(response)) {
-        throw runtime_error(
+        throw BackendFailure(
             "sbell '" + action + "' failed for " + noun + " #"
             + to_string(number) + " '" + name + "':\n"
             + response
         );
     }
 
+    operation.finish("request_succeeded", {{"state_verified", false}});
     return noun + " #" + to_string(number) + " '" + name
-        + "' - " + action + " completed";
+        + "' - " + action + " request succeeded (VM state not verified)";
 }
 
 }

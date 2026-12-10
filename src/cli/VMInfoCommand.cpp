@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/VMInfoCommand.hpp>
 
 #include <pvm/core/IdentifierResolver.hpp>
@@ -27,9 +29,9 @@ VMInfoCommand::VMInfoCommand(
 string VMInfoCommand::execute() {
     string xml = ObjectsQuery::fetch(client);
 
-    // Error payloads go out untouched so the user sees exactly what sbell said.
+    // Preserve the backend diagnostic, but propagate failure to the CLI exit status.
     if (!SbellClient::isSuccess(xml)) {
-        return xml;
+        throw BackendFailure(xml);
     }
 
     vector<VmRecord> vms = ObjectsQuery::parseVms(xml);
@@ -66,6 +68,7 @@ int VMInfoCommand::resolve(const vector<VmRecord>& vms, const string& id) {
 }
 
 string VMInfoCommand::formatDetail(const VmRecord& vm) {
+    LogSpan formatting("output.format", LogLevel::Debug);
     ostringstream out;
 
     out << "VM #" << vm.index << ": " << vm.name << "\n";

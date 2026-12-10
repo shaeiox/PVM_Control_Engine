@@ -1,3 +1,4 @@
+#include <pvm/logging/Logger.hpp>
 #include <pvm/cli/CliApp.hpp>
 
 #include <pvm/auth/TokenStore.hpp>
@@ -75,7 +76,9 @@ int CliApp::runSbellCommand(const vector<string>& args) {
         args
     );
 
+    LogSpan execution("command.execute", LogLevel::Debug);
     string output = command->execute();
+    execution.finish();
 
     cout << output << endl;
 

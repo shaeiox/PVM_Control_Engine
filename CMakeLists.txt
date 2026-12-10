@@ -21,6 +21,10 @@ endif()
 #                         PowerArgs, ActionTarget)
 #   include/pvm/cli       CliApp and the command classes
 add_library(pvm_core STATIC
+    src/logging/LogConfig.cpp
+    src/logging/Logger.cpp
+    src/cli/Application.cpp
+    src/cli/LoggingCommand.cpp
     src/core/Xml.cpp
     src/core/IdentifierResolver.cpp
 
@@ -69,3 +73,18 @@ target_link_libraries(pce PRIVATE pvm_core)
 # Usage: parse-smoke <exported-response.xml>
 add_executable(parse-smoke tests/ParseSmokeTest.cpp)
 target_link_libraries(parse-smoke PRIVATE pvm_core)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_test(NAME parse-smoke-offline COMMAND parse-smoke ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/logging-smoke.xml)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_executable(logging-test-driver tests/LoggingDriver.cpp)
+        target_link_libraries(logging-test-driver PRIVATE pvm_core)
+        add_test(NAME logging-integration
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/LoggingIntegration.py
+                    $<TARGET_FILE:logging-test-driver>)
+        set_tests_properties(logging-integration PROPERTIES TIMEOUT 120)
+    endif()
+    add_test(NAME logging-setup-syntax COMMAND bash -n ${CMAKE_CURRENT_SOURCE_DIR}/scripts/setup-logging.sh)
+endif()

@@ -4,6 +4,17 @@
 
 namespace pvm {
 
+class ActionCancelled : public std::runtime_error {
+public:
+    ActionCancelled() : std::runtime_error("Action aborted.") {}
+};
+
+class BackendFailure : public std::runtime_error {
+public:
+    explicit BackendFailure(const std::string& message) : std::runtime_error(message) {}
+};
+
+
 // Thrown when sbell has no valid session for our token (expired or
 // revoked). SbellClient::execute() classifies the response and throws
 // this; main() reports it with its usual "Error: ..." line and exit 1.

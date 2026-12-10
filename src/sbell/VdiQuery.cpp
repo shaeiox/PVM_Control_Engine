@@ -1,3 +1,4 @@
+#include <pvm/logging/Logger.hpp>
 #include <pvm/sbell/VdiQuery.hpp>
 
 #include <pvm/core/Convert.hpp>
@@ -43,14 +44,18 @@ const string& VdiQuery::templateType() {
 }
 
 string VdiQuery::fetch(SbellClient& client, const string& type) {
-    return client.execute(
+    LogSpan fetch("inventory.fetch", LogLevel::Debug, {{"family_type", type}});
+    string response = client.execute(
         sbell::kModuleUser,
         sbell::kCmdObjects,
         queryParams(type)
     );
+    fetch.finish(SbellClient::isSuccess(response) ? "success" : "failed");
+    return response;
 }
 
 VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
+    LogSpan batch("inventory.desktop_families", LogLevel::Debug);
     DesktopList result;
 
     const vector<string>& types = desktopTypes();
@@ -63,6 +68,7 @@ VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
                 // The verified type failed (expired session, sbell
                 // problem, ...): surface the raw payload so CliApp can
                 // show its login hint or the error.
+                batch.finish("failed");
                 result.failureRaw = xml;
 
                 return result;
@@ -70,6 +76,7 @@ VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
 
             // Unverified placeholder type: ignore the failed family
             // instead of breaking the whole listing.
+            Logger::instance().event(LogLevel::Warn, "inventory.family_skipped", {{"family_type", types[i]}});
             continue;
         }
 
@@ -108,6 +115,7 @@ VdiQuery::DesktopList VdiQuery::fetchTemplates(SbellClient& client) {
 }
 
 vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml) {
+    LogSpan parse("inventory.parse", LogLevel::Debug, {{"family", "Desktop"}, {"response_bytes", xml.size()}});
     vector<DesktopRecord> result;
 
     int index = 0;
@@ -290,6 +298,7 @@ vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml) {
         result.push_back(d);
     }
 
+    parse.finish("success", {{"record_count", result.size()}});
     return result;
 }
 

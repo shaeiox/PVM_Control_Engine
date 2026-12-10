@@ -1,3 +1,4 @@
+#include <pvm/logging/Logger.hpp>
 #include <pvm/auth/TokenStore.hpp>
 
 #include <cstdlib>
@@ -28,6 +29,7 @@ static string tokenFilePath() {
 }
 
 string TokenStore::load() {
+    LogSpan load("auth.token_load", LogLevel::Debug);
     string token;
 
     ifstream file(tokenFilePath());
@@ -43,6 +45,7 @@ string TokenStore::load() {
 }
 
 void TokenStore::save(const string& token) {
+    LogSpan save("auth.token_save", LogLevel::Debug);
     const string path = tokenFilePath();
     const fs::path dir = fs::path(path).parent_path();
 

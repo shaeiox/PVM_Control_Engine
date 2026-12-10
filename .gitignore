@@ -1,2 +1,6 @@
 # Build artifacts
 build/
+
+# Local tooling and Python test caches
+.cache/
+__pycache__/

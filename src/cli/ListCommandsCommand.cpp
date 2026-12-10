@@ -44,6 +44,10 @@ void ListCommandsCommand::printCommands() {
          << "        resume|reset|kill. Row numbers and names stay scoped to\n"
          << "        each list; 'info'/'status' views are family-specific.\n"
          << "  cluster            Show cluster / node status\n"
+         << "  logs status        Show logging settings, readiness and storage usage\n"
+         << "  logs enable|disable  Enable/disable persistent logging (root)\n"
+         << "  config show        Show shared logging configuration\n"
+         << "  config set <key> <value>  Change logging configuration (root)\n"
          << "  commands           List available commands\n"
          << "  help               Show help\n"
          << "  version            Show version\n";

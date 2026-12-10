@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/VDITemplateStatusCommand.hpp>
 
 #include <pvm/core/IdentifierResolver.hpp>
@@ -23,9 +25,9 @@ VDITemplateStatusCommand::VDITemplateStatusCommand(
 string VDITemplateStatusCommand::execute() {
     VdiQuery::DesktopList list = VdiQuery::fetchTemplates(client);
 
-    // Error payloads go out untouched so the user sees exactly what sbell said.
+    // Preserve the backend diagnostic, but propagate failure to the CLI exit status.
     if (!list.failureRaw.empty()) {
-        return list.failureRaw;
+        throw BackendFailure(list.failureRaw);
     }
 
     vector<Identifiable> items;

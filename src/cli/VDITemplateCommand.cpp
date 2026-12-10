@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/VDITemplateCommand.hpp>
 
 #include <pvm/core/Format.hpp>
@@ -14,9 +16,9 @@ namespace pvm {
 string VDITemplateCommand::execute() {
     VdiQuery::DesktopList templates = VdiQuery::fetchTemplates(client);
 
-    // Error payloads go out untouched so the user sees exactly what sbell said.
+    // Preserve the backend diagnostic, but propagate failure to the CLI exit status.
     if (!templates.failureRaw.empty()) {
-        return templates.failureRaw;
+        throw BackendFailure(templates.failureRaw);
     }
 
     // Best effort: a failed desktop listing must not break the template
@@ -36,6 +38,8 @@ string VDITemplateCommand::execute() {
         }
     }
 
+    if (!countsAvailable) Logger::instance().event(LogLevel::Warn, "inventory.desktop_counts_unavailable");
+
     return format(templates.records, desktopCounts, countsAvailable);
 }
 
@@ -44,6 +48,7 @@ string VDITemplateCommand::format(
     const map<string, int>& desktopCounts,
     bool countsAvailable
 ) {
+    LogSpan formatting("output.format", LogLevel::Debug);
     if (templates.empty()) {
         return "No desktop templates found.";
     }

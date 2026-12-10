@@ -1,3 +1,5 @@
+#include <pvm/logging/Logger.hpp>
+#include <cerrno>
 #include <pvm/sbell/Process.hpp>
 
 #include <unistd.h>
@@ -11,6 +13,7 @@ using namespace std;
 namespace pvm {
 
 ProcessResult Process::run(const vector<string>& args) {
+    LogSpan process("process.sbell", LogLevel::Info);
     if (args.empty()) {
         throw runtime_error("No command provided");
     }
@@ -62,19 +65,22 @@ ProcessResult Process::run(const vector<string>& args) {
 
     ssize_t bytesRead;
 
-    while ((bytesRead = read(
-        pipefd[0],
-        buffer,
-        sizeof(buffer)
-    )) > 0) {
+    int readError = 0;
+    while (true) {
+        bytesRead = read(pipefd[0], buffer, sizeof(buffer));
+        if (bytesRead < 0 && errno == EINTR) continue;
+        if (bytesRead < 0) readError = errno;
+        if (bytesRead <= 0) break;
         output.append(buffer, bytesRead);
     }
 
     close(pipefd[0]);
 
-    int status;
+    int status = 0;
+    pid_t waited;
+    do { waited = waitpid(pid, &status, 0); } while (waited < 0 && errno == EINTR);
 
-    if (waitpid(pid, &status, 0) == -1) {
+    if (waited == -1) {
         throw runtime_error("Failed to wait for process");
     }
 
@@ -87,6 +93,10 @@ ProcessResult Process::run(const vector<string>& args) {
         exitCode = 128 + WTERMSIG(status);
     }
 
+    if (readError) throw runtime_error("Failed to read sbell output");
+    process.finish(exitCode == 0 ? "success" : "failed",
+        {{"process_exit_code", exitCode}, {"response_bytes", output.size()},
+         {"signal", WIFSIGNALED(status) ? WTERMSIG(status) : 0}});
     return {
         output,
         exitCode

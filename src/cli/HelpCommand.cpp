@@ -19,6 +19,8 @@ int HelpCommand::run() {
 
     cout << "\n"
          << "Options:\n"
+         << "  --debug           Detailed timings for this invocation (prefix before command)\n"
+         << "  --no-log          Disable logs for this invocation (prefix before command)\n"
          << "  -h, --help         Same as 'help'\n"
          << "  -V, --version      Same as 'version'\n"
          << "\n"
