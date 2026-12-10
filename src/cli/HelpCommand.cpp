@@ -24,7 +24,6 @@ int HelpCommand::run() {
          << "\n"
          << "Examples:\n"
          << "  sbell-client login admin\n"
-         << "  sbell-client whoami\n"
          << "  sbell-client vms\n"
          << "  sbell-client vm status\n"
          << "  sbell-client vm info 18\n"
@@ -39,7 +38,7 @@ int HelpCommand::run() {
          << "  sbell-client vdi template Win10\n"
          << "  sbell-client vdi template stop 1 --yes\n"
          << "  sbell-client vdi stop 2 --yes\n"
-         << "  sbell-client vm stop 11111111-2222-3333-4444-555555555555\n"
+         << "  sbell-client vm stop <UUID>\n"
          << "  sbell-client cluster\n";
 
     return 0;
