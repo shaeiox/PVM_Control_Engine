@@ -2,10 +2,12 @@
 
 #include <pvm/core/Format.hpp>
 #include <pvm/core/Xml.hpp>
+#include <pvm/sbell/Constants.hpp>
 
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace std;
 
@@ -76,6 +78,49 @@ bool PowerActionRunner::isPowerAction(const string& action) {
         || action == "kill";
 }
 
+string PowerActionRunner::execute(
+    SbellClient& client,
+    const PowerFamily& own,
+    const string& fetchFailure,
+    const string& action,
+    const string& id,
+    bool assumeYes
+) {
+    // Error payloads go out untouched so the user sees exactly what
+    // sbell said.
+    if (!fetchFailure.empty()) {
+        return fetchFailure;
+    }
+
+    // Row numbers and names resolve within the caller's own list; a
+    // UUID-shaped id may name an object in any family, so fetch the
+    // others then.
+    vector<PowerFamily> others;
+
+    if (ActionTargetResolver::usesGlobalSearch(id)) {
+        ActionTargetResolver::FamilyFetch fetched =
+            ActionTargetResolver::fetchOtherFamilies(client, own.noun);
+
+        if (!fetched.failureRaw.empty()) {
+            return fetched.failureRaw;
+        }
+
+        others = fetched.families;
+    }
+
+    PowerTarget target = ActionTargetResolver::resolve(own, others, id);
+
+    return run(
+        client,
+        target.noun,
+        action,
+        target.number,
+        target.name,
+        target.uuid,
+        assumeYes
+    );
+}
+
 string PowerActionRunner::run(
     SbellClient& client,
     const string& noun,
@@ -90,17 +135,12 @@ string PowerActionRunner::run(
     }
 
     string response = client.execute(
-        "vm",
+        sbell::kModuleVm,
         action,
         buildParams(action, uuid)
     );
 
-    // Let CliApp show its login hint for expired sessions.
-    if (SbellClient::isUnauthorized(response)) {
-        return response;
-    }
-
-    if (response.find("<status>success</status>") == string::npos) {
+    if (!SbellClient::isSuccess(response)) {
         throw runtime_error(
             "sbell '" + action + "' failed for " + noun + " #"
             + to_string(number) + " '" + name + "':\n"

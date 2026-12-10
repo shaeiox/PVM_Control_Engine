@@ -7,8 +7,10 @@
 
 namespace pvm {
 
-// Small text/parsing helpers shared by the command formatters.
+// Small display-formatting helpers shared by the command formatters.
 // Header-only on purpose: the functions are tiny and inline.
+//
+// Lenient number parsing lives in Convert.hpp.
 namespace Format {
 
 inline std::string padRight(const std::string& value, std::size_t width) {
@@ -71,47 +73,6 @@ inline std::string formatBytes(long long bytes) {
     }
 
     return buffer;
-}
-
-// Lenient conversions: empty / malformed text falls back instead of throwing,
-// because sbell omits optional fields rather than always sending them.
-inline int toInt(const std::string& value, int fallback = 0) {
-    if (value.empty()) {
-        return fallback;
-    }
-
-    try {
-        return std::stoi(value);
-    }
-    catch (...) {
-        return fallback;
-    }
-}
-
-inline long long toLongLong(const std::string& value, long long fallback = 0) {
-    if (value.empty()) {
-        return fallback;
-    }
-
-    try {
-        return std::stoll(value);
-    }
-    catch (...) {
-        return fallback;
-    }
-}
-
-inline double toDouble(const std::string& value, double fallback = 0.0) {
-    if (value.empty()) {
-        return fallback;
-    }
-
-    try {
-        return std::stod(value);
-    }
-    catch (...) {
-        return fallback;
-    }
 }
 
 }

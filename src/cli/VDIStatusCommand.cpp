@@ -2,6 +2,7 @@
 
 #include <pvm/core/IdentifierResolver.hpp>
 
+#include <pvm/core/Convert.hpp>
 #include <pvm/core/Format.hpp>
 #include <pvm/core/Xml.hpp>
 
@@ -25,7 +26,7 @@ VDIStatusCommand::VDIStatusCommand(
 string VDIStatusCommand::execute() {
     VdiQuery::DesktopList list = VdiQuery::fetchAllDesktops(client);
 
-    // UnAuthorized / error payloads go out untouched so CliApp can react.
+    // Error payloads go out untouched so the user sees exactly what sbell said.
     if (!list.failureRaw.empty()) {
         return list.failureRaw;
     }
@@ -179,7 +180,7 @@ string VDIStatusCommand::formatDetail(
         const string params = Xml::sub(disk, "create_params");
 
         string format = Xml::text(params, "disk_format");
-        long long size = Format::toLongLong(
+        long long size = Convert::toLongLong(
             Xml::text(params, "total_size")
         );
 

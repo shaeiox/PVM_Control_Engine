@@ -42,7 +42,7 @@ public:
 
     // Fetches the families the caller does not already have, for the
     // global uuid search. A failed VM or desktop query surfaces as
-    // failureRaw — pass it through so CliApp can react (login hint).
+    // failureRaw — pass it through so the user sees the raw answer.
     // The template family is best effort: a failed template query just
     // leaves the family out.
     struct FamilyFetch {

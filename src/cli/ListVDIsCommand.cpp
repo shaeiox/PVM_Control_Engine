@@ -59,7 +59,7 @@ string templateLabel(
 string ListVDIsCommand::execute() {
     VdiQuery::DesktopList desktops = VdiQuery::fetchAllDesktops(client);
 
-    // UnAuthorized / error payloads go out untouched so CliApp can react.
+    // Error payloads go out untouched so the user sees exactly what sbell said.
     if (!desktops.failureRaw.empty()) {
         return desktops.failureRaw;
     }

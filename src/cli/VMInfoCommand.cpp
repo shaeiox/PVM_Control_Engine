@@ -2,6 +2,7 @@
 
 #include <pvm/core/IdentifierResolver.hpp>
 
+#include <pvm/core/Convert.hpp>
 #include <pvm/core/Format.hpp>
 #include <pvm/core/Xml.hpp>
 
@@ -26,8 +27,8 @@ VMInfoCommand::VMInfoCommand(
 string VMInfoCommand::execute() {
     string xml = ObjectsQuery::fetch(client);
 
-    // UnAuthorized / error payloads go out untouched so CliApp can react.
-    if (!ObjectsQuery::isSuccess(xml)) {
+    // Error payloads go out untouched so the user sees exactly what sbell said.
+    if (!SbellClient::isSuccess(xml)) {
         return xml;
     }
 
@@ -139,7 +140,7 @@ string VMInfoCommand::formatDetail(const VmRecord& vm) {
         const string params = Xml::sub(disk, "create_params");
 
         string format = Xml::text(params, "disk_format");
-        long long size = Format::toLongLong(
+        long long size = Convert::toLongLong(
             Xml::text(params, "total_size")
         );
 

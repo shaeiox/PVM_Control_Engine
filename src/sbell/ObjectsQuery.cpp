@@ -1,7 +1,9 @@
 #include <pvm/sbell/ObjectsQuery.hpp>
 
+#include <pvm/core/Convert.hpp>
 #include <pvm/core/Format.hpp>
 #include <pvm/core/Xml.hpp>
+#include <pvm/sbell/Constants.hpp>
 
 #include <string>
 #include <vector>
@@ -12,19 +14,15 @@ namespace pvm {
 
 string ObjectsQuery::fetch(SbellClient& client) {
     const string params =
-        "<params>"
-        "<query>/objects/object/*[type[text()='pvm_vmm_virtual_machine']]</query>"
-        "</params>";
+        string("<params><query>/objects/object/*[type[text()='")
+        + sbell::kTypeVm
+        + "']]</query></params>";
 
     return client.execute(
-        "user",
-        "objects",
+        sbell::kModuleUser,
+        sbell::kCmdObjects,
         params
     );
-}
-
-bool ObjectsQuery::isSuccess(const string& xml) {
-    return xml.find("<status>success</status>") != string::npos;
 }
 
 vector<VmRecord> ObjectsQuery::parseVms(const string& xml) {
@@ -80,13 +78,13 @@ vector<VmRecord> ObjectsQuery::parseVms(const string& xml) {
         const string cpu = Xml::sub(block, "cpu"); // hardware <cpu> is first
         const string vcpu = Xml::sub(cpu, "vcpu");
 
-        vm.socket = Format::toInt(Xml::text(vcpu, "socket"));
-        vm.core = Format::toInt(Xml::text(vcpu, "core"));
-        vm.thread = Format::toInt(Xml::text(vcpu, "thread"));
+        vm.socket = Convert::toInt(Xml::text(vcpu, "socket"));
+        vm.core = Convert::toInt(Xml::text(vcpu, "core"));
+        vm.thread = Convert::toInt(Xml::text(vcpu, "thread"));
 
         // First <memory> is the hardware one; <vm_process><memory> comes
         // later and holds live usage instead.
-        vm.memoryMb = Format::toInt(
+        vm.memoryMb = Convert::toInt(
             Xml::text(Xml::sub(block, "memory"), "size")
         );
 
@@ -111,8 +109,8 @@ vector<VmRecord> ObjectsQuery::parseVms(const string& xml) {
         // <vm_process> — live usage (0 while the VM is off).
         const string process = Xml::sub(block, "vm_process");
 
-        vm.cpuUsage = Format::toDouble(Xml::text(process, "cpu_usage"));
-        vm.memUsageBytes = Format::toLongLong(Xml::text(process, "memory"));
+        vm.cpuUsage = Convert::toDouble(Xml::text(process, "cpu_usage"));
+        vm.memUsageBytes = Convert::toLongLong(Xml::text(process, "memory"));
 
         // <console>
         const string console = Xml::sub(block, "console");

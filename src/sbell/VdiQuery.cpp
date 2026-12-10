@@ -1,7 +1,9 @@
 #include <pvm/sbell/VdiQuery.hpp>
 
+#include <pvm/core/Convert.hpp>
 #include <pvm/core/Format.hpp>
 #include <pvm/core/Xml.hpp>
+#include <pvm/sbell/Constants.hpp>
 
 #include <string>
 #include <vector>
@@ -21,38 +23,31 @@ string queryParams(const string& type) {
 }
 
 const vector<string>& VdiQuery::desktopTypes() {
-    // Desktop families, in listing order. The lite type is verified
-    // against a live response; the rest are placeholders following the
-    // same naming pattern — VERIFY against the live system and fix the
-    // strings here (single change point). A wrong string yields zero
-    // records and is otherwise harmless.
+    // Desktop families, in listing order (see the VERIFY notes on the
+    // type strings in sbell/Constants.hpp — the single change point).
     static const vector<string> types = {
-        "pvm_desktop_virtual_desktop",
-        "pvm_desktop_lite_virtual_desktop",
-        "pvm_desktop_app_virtual_desktop",     // placeholder - VERIFY
-        "pvm_desktop_clone_virtual_desktop",   // placeholder - VERIFY
-        "pvm_desktop_link_virtual_desktop",    // placeholder - VERIFY
+        sbell::kTypeDesktop,
+        sbell::kTypeDesktopLite,
+        sbell::kTypeDesktopApp,
+        sbell::kTypeDesktopClone,
+        sbell::kTypeDesktopLink,
     };
 
     return types;
 }
 
 const string& VdiQuery::templateType() {
-    static const string type = "pvm_desktop_template";
+    static const string type = sbell::kTypeTemplate;
 
     return type;
 }
 
 string VdiQuery::fetch(SbellClient& client, const string& type) {
     return client.execute(
-        "user",
-        "objects",
+        sbell::kModuleUser,
+        sbell::kCmdObjects,
         queryParams(type)
     );
-}
-
-bool VdiQuery::isSuccess(const string& xml) {
-    return xml.find("<status>success</status>") != string::npos;
 }
 
 VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
@@ -63,7 +58,7 @@ VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
     for (size_t i = 0; i < types.size(); ++i) {
         string xml = fetch(client, types[i]);
 
-        if (!isSuccess(xml)) {
+        if (!SbellClient::isSuccess(xml)) {
             if (i == 0) {
                 // The verified type failed (expired session, sbell
                 // problem, ...): surface the raw payload so CliApp can
@@ -101,7 +96,7 @@ VdiQuery::DesktopList VdiQuery::fetchTemplates(SbellClient& client) {
 
     string xml = fetch(client, templateType());
 
-    if (!isSuccess(xml)) {
+    if (!SbellClient::isSuccess(xml)) {
         result.failureRaw = xml;
 
         return result;
@@ -177,16 +172,16 @@ vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml) {
         // Session policies and usage counters. The exact <tag> probes
         // keep <timeout> apart from <timeout_action> and <download>
         // apart from <download_limit> (the closing '>' does not match).
-        d.timeout = Format::toLongLong(Xml::text(block, "timeout"));
+        d.timeout = Convert::toLongLong(Xml::text(block, "timeout"));
         d.timeoutAction = Xml::text(block, "timeout_action");
 
-        d.downloadLimit = Format::toLongLong(Xml::text(block, "download_limit"));
-        d.uploadLimit = Format::toLongLong(Xml::text(block, "upload_limit"));
-        d.useTimeLimit = Format::toLongLong(Xml::text(block, "use_time_limit"));
+        d.downloadLimit = Convert::toLongLong(Xml::text(block, "download_limit"));
+        d.uploadLimit = Convert::toLongLong(Xml::text(block, "upload_limit"));
+        d.useTimeLimit = Convert::toLongLong(Xml::text(block, "use_time_limit"));
 
-        d.downloadUsage = Format::toLongLong(Xml::text(block, "download"));
-        d.uploadUsage = Format::toLongLong(Xml::text(block, "upload"));
-        d.useTimeUsage = Format::toLongLong(Xml::text(block, "use_time"));
+        d.downloadUsage = Convert::toLongLong(Xml::text(block, "download"));
+        d.uploadUsage = Convert::toLongLong(Xml::text(block, "upload"));
+        d.useTimeUsage = Convert::toLongLong(Xml::text(block, "use_time"));
 
         d.ldapHasJoin = Xml::text(
             Xml::sub(block, "ldap_info"),
@@ -238,13 +233,13 @@ vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml) {
 
         const string vcpu = Xml::sub(Xml::sub(hardware, "cpu"), "vcpu");
 
-        d.socket = Format::toInt(Xml::text(vcpu, "socket"));
-        d.core = Format::toInt(Xml::text(vcpu, "core"));
-        d.thread = Format::toInt(Xml::text(vcpu, "thread"));
+        d.socket = Convert::toInt(Xml::text(vcpu, "socket"));
+        d.core = Convert::toInt(Xml::text(vcpu, "core"));
+        d.thread = Convert::toInt(Xml::text(vcpu, "thread"));
 
         // First <memory> in hardware is the provisioned one; the live
         // usage lives in <vm_process><memory> below.
-        d.memoryMb = Format::toInt(
+        d.memoryMb = Convert::toInt(
             Xml::text(Xml::sub(hardware, "memory"), "size")
         );
 
@@ -280,8 +275,8 @@ vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml) {
         // Live usage (0 while off).
         const string process = Xml::sub(vm, "vm_process");
 
-        d.cpuUsage = Format::toDouble(Xml::text(process, "cpu_usage"));
-        d.memUsageBytes = Format::toLongLong(Xml::text(process, "memory"));
+        d.cpuUsage = Convert::toDouble(Xml::text(process, "cpu_usage"));
+        d.memUsageBytes = Convert::toLongLong(Xml::text(process, "memory"));
 
         // Usage quota.
         const string duration = Xml::sub(
@@ -289,7 +284,7 @@ vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml) {
             "duration_on"
         );
 
-        d.quota = Format::toLongLong(Xml::text(duration, "quota"));
+        d.quota = Convert::toLongLong(Xml::text(duration, "quota"));
         d.quotaType = Xml::text(duration, "quota_type");
 
         result.push_back(d);

@@ -1,6 +1,8 @@
 
 #include <pvm/auth/Login.hpp>
 
+#include <pvm/core/Xml.hpp>
+#include <pvm/sbell/Constants.hpp>
 #include <pvm/sbell/Process.hpp>
 
 #include <stdexcept>
@@ -16,14 +18,14 @@ string Login::authenticate(
 ) {
     string params =
         "<params>"
-        "<username>" + username + "</username>"
-        "<password>" + password + "</password>"
+        "<username>" + Xml::escape(username) + "</username>"
+        "<password>" + Xml::escape(password) + "</password>"
         "</params>";
 
     ProcessResult result = Process::run({
-        "sbell",
-        "user",
-        "login",
+        sbell::kBinary,
+        sbell::kModuleUser,
+        sbell::kCmdLogin,
         params
     });
 

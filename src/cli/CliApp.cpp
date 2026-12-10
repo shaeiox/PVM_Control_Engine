@@ -77,13 +77,6 @@ int CliApp::runSbellCommand(const vector<string>& args) {
 
     string output = command->execute();
 
-    // sbell answers this way when it has no valid session for our token.
-    if (SbellClient::isUnauthorized(output)) {
-        cerr << "Error: UnAuthorized. Please run 'sbell-client login <username>' first." << endl;
-
-        return 1;
-    }
-
     cout << output << endl;
 
     return 0;

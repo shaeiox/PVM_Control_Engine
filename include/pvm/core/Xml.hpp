@@ -37,11 +37,15 @@ public:
         const std::string& closeTag
     );
 
-    // "<![CDATA[x]]>" -> "x"; anything else is returned trimmed.
+    // <![CDATA[x]]> -> "x"; anything else is returned trimmed.
     static std::string stripCdata(const std::string& value);
 
     // Removes leading/trailing ASCII whitespace.
     static std::string trim(const std::string& value);
+
+    // Escapes the five XML special characters (& first) so user input
+    // can be embedded into a params document without breaking it.
+    static std::string escape(const std::string& value);
 };
 
 }

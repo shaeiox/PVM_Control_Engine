@@ -23,7 +23,7 @@ VDITemplateStatusCommand::VDITemplateStatusCommand(
 string VDITemplateStatusCommand::execute() {
     VdiQuery::DesktopList list = VdiQuery::fetchTemplates(client);
 
-    // UnAuthorized / error payloads go out untouched so CliApp can react.
+    // Error payloads go out untouched so the user sees exactly what sbell said.
     if (!list.failureRaw.empty()) {
         return list.failureRaw;
     }

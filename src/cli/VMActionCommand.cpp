@@ -1,11 +1,9 @@
 #include <pvm/cli/VMActionCommand.hpp>
 
-#include <pvm/services/ActionTarget.hpp>
-#include <pvm/sbell/ObjectsQuery.hpp>
 #include <pvm/services/PowerActionRunner.hpp>
+#include <pvm/sbell/ObjectsQuery.hpp>
 
 #include <string>
-#include <vector>
 
 using namespace std;
 
@@ -26,42 +24,24 @@ VMActionCommand::VMActionCommand(
 
 string VMActionCommand::execute() {
     string xml = ObjectsQuery::fetch(client);
-
-    // UnAuthorized / error payloads go out untouched so CliApp can react.
-    if (!ObjectsQuery::isSuccess(xml)) {
-        return xml;
-    }
+    const bool ok = SbellClient::isSuccess(xml);
 
     PowerFamily own{"VM", "vms", "No virtual machines found.", {}};
 
-    for (const VmRecord& vm : ObjectsQuery::parseVms(xml)) {
-        own.items.push_back({vm.index, vm.name, vm.uuid});
-    }
-
-    // Row numbers and names resolve within the VM list; a UUID-shaped id
-    // may name an object in any family, so fetch the others then.
-    vector<PowerFamily> others;
-
-    if (ActionTargetResolver::usesGlobalSearch(id)) {
-        ActionTargetResolver::FamilyFetch fetched =
-            ActionTargetResolver::fetchOtherFamilies(client, own.noun);
-
-        if (!fetched.failureRaw.empty()) {
-            return fetched.failureRaw;
+    if (ok) {
+        for (const VmRecord& vm : ObjectsQuery::parseVms(xml)) {
+            own.items.push_back({vm.index, vm.name, vm.uuid});
         }
-
-        others = fetched.families;
     }
 
-    PowerTarget target = ActionTargetResolver::resolve(own, others, id);
-
-    return PowerActionRunner::run(
+    // Error payloads go out untouched so the user sees exactly what
+    // sbell said; an expired session throws SessionExpired upstream.
+    return PowerActionRunner::execute(
         client,
-        target.noun,
+        own,
+        ok ? "" : xml,
         action,
-        target.number,
-        target.name,
-        target.uuid,
+        id,
         assumeYes
     );
 }
