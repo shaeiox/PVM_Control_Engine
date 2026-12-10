@@ -84,7 +84,10 @@ if(BUILD_TESTING)
         add_test(NAME logging-integration
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/LoggingIntegration.py
                     $<TARGET_FILE:logging-test-driver>)
-        set_tests_properties(logging-integration PROPERTIES TIMEOUT 120)
+        add_test(NAME query-concurrency
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/QueryConcurrency.py
+                    $<TARGET_FILE:logging-test-driver>)
+        set_tests_properties(logging-integration query-concurrency PROPERTIES TIMEOUT 120)
     endif()
     add_test(NAME logging-setup-syntax COMMAND bash -n ${CMAKE_CURRENT_SOURCE_DIR}/scripts/setup-logging.sh)
 endif()

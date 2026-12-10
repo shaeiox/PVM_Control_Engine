@@ -4,6 +4,14 @@
 
 namespace pvm {
 
+class ProcessInterrupted : public std::runtime_error {
+public:
+    explicit ProcessInterrupted(int signal)
+        : std::runtime_error("Interrupted while waiting for sbell; operation outcome may be unknown."),
+          signalNumber(signal) {}
+    const int signalNumber;
+};
+
 class ActionCancelled : public std::runtime_error {
 public:
     ActionCancelled() : std::runtime_error("Action aborted.") {}

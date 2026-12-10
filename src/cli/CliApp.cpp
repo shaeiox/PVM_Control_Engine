@@ -66,7 +66,7 @@ int CliApp::runSbellCommand(const vector<string>& args) {
     // Throws "Not logged in" if there is no stored token.
     string token = TokenStore::load();
 
-    SbellClient client(token);
+    SbellClient client(token, queryConcurrency_);
 
     // args[0] is the command name; the rest (if any) are passed through so
     // parameterized commands like `vm-info <id>` can use them.

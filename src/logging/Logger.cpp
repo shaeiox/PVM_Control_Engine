@@ -226,13 +226,15 @@ void Logger::append(const std::string& record) {
         offset += static_cast<std::size_t>(n);
     }
 }
-LogSpan::LogSpan(std::string name, LogLevel level, LogFields fields)
+LogSpan::LogSpan(std::string name, LogLevel level, LogFields fields,
+                 std::optional<std::uint64_t> explicitParent)
     : name_(std::move(name)), level_(level),
-      id_(++Logger::instance().nextSpan), parent_(Logger::instance().currentSpan),
+      id_(++Logger::instance().nextSpan), parent_(explicitParent.value_or(Logger::instance().currentSpan)),
       exceptions_(std::uncaught_exceptions()), active_(Logger::instance().enabled(level)),
+      detached_(explicitParent.has_value()),
       start_(std::chrono::steady_clock::now()) {
     if (active_) {
-        Logger::instance().currentSpan = id_;
+        if (!detached_) Logger::instance().currentSpan = id_;
         Logger::instance().event(level_, name_ + ".started", fields, id_, parent_);
     }
 }
@@ -249,6 +251,6 @@ void LogSpan::finish(const std::string& outcome, LogFields fields) noexcept {
         fields.emplace_back("duration_ms", ms);
         Logger::instance().event(outcome == "failed" ? LogLevel::Error : level_, name_ + ".finished", fields, id_, parent_);
     } catch (...) { Logger::instance().warning(); }
-    Logger::instance().currentSpan = parent_;
+    if (!detached_) Logger::instance().currentSpan = parent_;
 }
 }

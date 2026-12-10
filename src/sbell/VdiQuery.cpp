@@ -13,16 +13,6 @@ using namespace std;
 
 namespace pvm {
 
-namespace {
-
-string queryParams(const string& type) {
-    return "<params>"
-        "<query>/objects/object/*[type[text()='" + type + "']]</query>"
-        "</params>";
-}
-
-}
-
 const vector<string>& VdiQuery::desktopTypes() {
     // Desktop families, in listing order (see the VERIFY notes on the
     // type strings in sbell/Constants.hpp — the single change point).
@@ -43,79 +33,61 @@ const string& VdiQuery::templateType() {
     return type;
 }
 
+namespace {
+VdiQuery::DesktopList mergeDesktops(const vector<string>& responses) {
+    VdiQuery::DesktopList result;
+    const auto& types = VdiQuery::desktopTypes();
+    for (size_t i = 0; i < types.size(); ++i) {
+        if (!SbellClient::isSuccess(responses[i])) {
+            if (i == 0) {
+                result.failureRaw = responses[i];
+                return result;
+            }
+            Logger::instance().event(LogLevel::Warn, "inventory.family_skipped", {{"family_type", types[i]}});
+            continue;
+        }
+        auto parsed = VdiQuery::parseDesktops(responses[i], types[i]);
+        result.records.insert(result.records.end(), parsed.begin(), parsed.end());
+    }
+    for (size_t i = 0; i < result.records.size(); ++i) result.records[i].index = static_cast<int>(i + 1);
+    return result;
+}
+VdiQuery::DesktopList parseTemplates(const string& xml) {
+    VdiQuery::DesktopList result;
+    if (!SbellClient::isSuccess(xml)) result.failureRaw = xml;
+    else result.records = VdiQuery::parseDesktops(xml, VdiQuery::templateType());
+    return result;
+}
+}
+
 string VdiQuery::fetch(SbellClient& client, const string& type) {
-    LogSpan fetch("inventory.fetch", LogLevel::Debug, {{"family_type", type}});
-    string response = client.execute(
-        sbell::kModuleUser,
-        sbell::kCmdObjects,
-        queryParams(type)
-    );
-    fetch.finish(SbellClient::isSuccess(response) ? "success" : "failed");
-    return response;
+    return client.queryObjects({type}).front();
 }
 
 VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
     LogSpan batch("inventory.desktop_families", LogLevel::Debug);
-    DesktopList result;
+    auto result = mergeDesktops(client.queryObjects(desktopTypes()));
+    batch.finish(result.failureRaw.empty() ? "success" : "failed", {{"record_count", result.records.size()}});
+    return result;
+}
 
-    const vector<string>& types = desktopTypes();
-
-    for (size_t i = 0; i < types.size(); ++i) {
-        string xml = fetch(client, types[i]);
-
-        if (!SbellClient::isSuccess(xml)) {
-            if (i == 0) {
-                // The verified type failed (expired session, sbell
-                // problem, ...): surface the raw payload so CliApp can
-                // show its login hint or the error.
-                batch.finish("failed");
-                result.failureRaw = xml;
-
-                return result;
-            }
-
-            // Unverified placeholder type: ignore the failed family
-            // instead of breaking the whole listing.
-            Logger::instance().event(LogLevel::Warn, "inventory.family_skipped", {{"family_type", types[i]}});
-            continue;
-        }
-
-        vector<DesktopRecord> parsed = parseDesktops(xml);
-
-        result.records.insert(
-            result.records.end(),
-            parsed.begin(),
-            parsed.end()
-        );
-    }
-
-    // One numbering across the merged list, so `vdis`, `vdi status`,
-    // the template counts and `vdi <action>` always agree.
-    for (size_t i = 0; i < result.records.size(); ++i) {
-        result.records[i].index = (int) (i + 1);
-    }
-
+VdiQuery::Inventory VdiQuery::fetchInventory(SbellClient& client) {
+    LogSpan inventory("inventory.all_families", LogLevel::Debug);
+    auto types = desktopTypes();
+    types.push_back(templateType());
+    auto responses = client.queryObjects(types);
+    Inventory result{mergeDesktops(responses), parseTemplates(responses.back())};
+    inventory.finish(result.desktops.failureRaw.empty() && result.templates.failureRaw.empty()
+        ? "success" : "partial_failure");
     return result;
 }
 
 VdiQuery::DesktopList VdiQuery::fetchTemplates(SbellClient& client) {
-    DesktopList result;
-
-    string xml = fetch(client, templateType());
-
-    if (!SbellClient::isSuccess(xml)) {
-        result.failureRaw = xml;
-
-        return result;
-    }
-
-    result.records = parseDesktops(xml);
-
-    return result;
+    return parseTemplates(fetch(client, templateType()));
 }
 
-vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml) {
-    LogSpan parse("inventory.parse", LogLevel::Debug, {{"family", "Desktop"}, {"response_bytes", xml.size()}});
+vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml, const string& familyType) {
+    LogSpan parse("inventory.parse", LogLevel::Debug, {{"family", "Desktop"}, {"family_type", familyType}, {"response_bytes", xml.size()}});
     vector<DesktopRecord> result;
 
     int index = 0;
@@ -298,7 +270,7 @@ vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml) {
         result.push_back(d);
     }
 
-    parse.finish("success", {{"record_count", result.size()}});
+    parse.finish("success", {{"record_count", result.size()}, {"family_type", familyType}});
     return result;
 }
 

@@ -19,6 +19,7 @@ int HelpCommand::run() {
 
     cout << "\n"
          << "Options:\n"
+         << "  --query-concurrency <1..6>  Max parallel inventory queries (default 3; 1 = serial)\n"
          << "  --debug           Detailed timings for this invocation (prefix before command)\n"
          << "  --no-log          Disable logs for this invocation (prefix before command)\n"
          << "  -h, --help         Same as 'help'\n"

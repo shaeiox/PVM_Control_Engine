@@ -14,7 +14,8 @@ using namespace std;
 namespace pvm {
 
 string VDITemplateCommand::execute() {
-    VdiQuery::DesktopList templates = VdiQuery::fetchTemplates(client);
+    auto inventory = VdiQuery::fetchInventory(client);
+    const auto& templates = inventory.templates;
 
     // Preserve the backend diagnostic, but propagate failure to the CLI exit status.
     if (!templates.failureRaw.empty()) {
@@ -26,7 +27,7 @@ string VDITemplateCommand::execute() {
     map<string, int> desktopCounts;
     bool countsAvailable = false;
 
-    VdiQuery::DesktopList desktops = VdiQuery::fetchAllDesktops(client);
+    const auto& desktops = inventory.desktops;
 
     if (desktops.failureRaw.empty()) {
         countsAvailable = true;
