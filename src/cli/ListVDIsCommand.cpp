@@ -59,7 +59,8 @@ string templateLabel(
 }
 
 string ListVDIsCommand::execute() {
-    VdiQuery::DesktopList desktops = VdiQuery::fetchAllDesktops(client);
+    auto inventory = VdiQuery::fetchInventory(client);
+    const auto& desktops = inventory.desktops;
 
     // Preserve the backend diagnostic, but propagate failure to the CLI exit status.
     if (!desktops.failureRaw.empty()) {
@@ -71,7 +72,9 @@ string ListVDIsCommand::execute() {
     // raw uuid.
     map<string, string> templateNames;
 
-    VdiQuery::DesktopList templates = VdiQuery::fetchTemplates(client);
+    const auto& templates = inventory.templates;
+    if (!templates.failureRaw.empty())
+        Logger::instance().event(LogLevel::Warn, "inventory.template_names_unavailable");
 
     for (const DesktopRecord& t : templates.records) {
         templateNames[t.uuid] = t.name;

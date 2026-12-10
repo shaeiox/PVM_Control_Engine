@@ -1,6 +1,8 @@
 #pragma once
 
 #include <string>
+#include <vector>
+#include <cstddef>
 
 namespace pvm {
 
@@ -8,9 +10,17 @@ namespace pvm {
 class SbellClient {
 private:
     std::string token;
+    std::size_t queryConcurrency;
 
 public:
-    explicit SbellClient(const std::string& token);
+    static constexpr std::size_t defaultQueryConcurrency = 3;
+    explicit SbellClient(const std::string& token,
+                         std::size_t concurrency = defaultQueryConcurrency);
+
+    // Read-only user/objects queries only. Each type uses the existing query
+    // syntax; no assumptions about support for combined XPath expressions.
+    // Results keep input order, regardless of subprocess completion order.
+    std::vector<std::string> queryObjects(const std::vector<std::string>& types);
 
     // Runs `sbell <module> <command> <params> <token>` and returns sbell's
     // raw response.

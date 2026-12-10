@@ -26,6 +26,15 @@ public:
         std::string failureRaw;
     };
 
+    struct Inventory {
+        DesktopList desktops;
+        DesktopList templates;
+    };
+
+    // Six read-only queries in one bounded scheduling batch, not a combined
+    // server query. Families/records retain their historical numbering order.
+    static Inventory fetchInventory(SbellClient& client);
+
     // Desktop families in listing order. The lite type is the verified
     // one; the app/clone/link strings follow the same naming pattern but
     // are UNVERIFIED placeholders — a wrong string simply yields zero
@@ -48,7 +57,8 @@ public:
 
     // Flattens every <pvm_desktop_obj> into a DesktopRecord, numbered in
     // response order (fetchAllDesktops renumbers the merged list).
-    static std::vector<DesktopRecord> parseDesktops(const std::string& xml);
+    static std::vector<DesktopRecord> parseDesktops(const std::string& xml,
+                                                    const std::string& familyType = "");
 };
 
 }

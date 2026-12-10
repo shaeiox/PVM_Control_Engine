@@ -173,8 +173,14 @@ not certify schema validity.
 A request duration is **client-observed**: process setup, sbell's own work and
 output collection. It is not pure server/network time. Nested span durations
 are inclusive; do not sum parent and child durations as independent costs.
+Concurrent inventory requests also overlap: even the sum of sibling request
+durations can exceed wall time. Use `inventory.query_batch.finished.duration_ms`
+for batch wall time and `command.finished.duration_ms` for the whole command.
+`inventory.query_batch` records query count and the concurrency limit. Requests
+include `family_type` at INFO; parse events carry it at DEBUG. Explicit detached
+span parents preserve the tree when requests finish out of order.
 The existing Process runner combines stdout/stderr, so `response_bytes` counts
-both streams, not XML bytes alone. No retry or sbell timeout has been added.
+both streams, not XML bytes alone. No retry or sbell timeout has been added. Inventory queries now use bounded concurrency; see `query-concurrency.md`.
 A missing finish event after a crash or forced kill means the outcome is unknown,
 not that the VM action necessarily failed.
 
@@ -201,7 +207,7 @@ log stream. Logging never writes records to stdout, preserving normal pipe outpu
 
 No per-record fsync is used. Records are written synchronously to the OS, but
 recent records can be lost after power failure. This avoids forcing a physical
-disk commit for every event. There is no background logger thread around fork/exec.
+disk commit for every event. There is no background logger thread; child processes use posix_spawnp and a single-threaded poll loop.
 Local I/O itself can still block on a broken/slow filesystem; the lock timeout
 is not a general disk-I/O timeout. Use local healthy storage, not NFS/FUSE.
 
