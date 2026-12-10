@@ -1,0 +1,47 @@
+#include "VDITemplateStatusCommand.hpp"
+
+#include "IdentifierResolver.hpp"
+#include "VDIStatusCommand.hpp"
+#include "VdiQuery.hpp"
+
+#include <string>
+#include <vector>
+
+using namespace std;
+
+VDITemplateStatusCommand::VDITemplateStatusCommand(
+    SbellClient& client,
+    const string& id
+)
+    : BaseCommand(client),
+      id(id) {
+
+}
+
+string VDITemplateStatusCommand::execute() {
+    VdiQuery::DesktopList list = VdiQuery::fetchTemplates(client);
+
+    // UnAuthorized / error payloads go out untouched so CliApp can react.
+    if (!list.failureRaw.empty()) {
+        return list.failureRaw;
+    }
+
+    vector<Identifiable> items;
+
+    for (const DesktopRecord& d : list.records) {
+        items.push_back({d.index, d.name, d.uuid});
+    }
+
+    // Throws with a helpful message when the identifier does not resolve.
+    int index = IdentifierResolver::resolve(
+        items,
+        id,
+        "Template",
+        "vdi template",
+        "No desktop templates found."
+    );
+
+    // The detail view is shared with `vdi status`; the formatter skips
+    // the ownership lines for templates by type.
+    return VDIStatusCommand::formatDetail(list.records[index], "");
+}

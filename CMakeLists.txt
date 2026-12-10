@@ -24,10 +24,25 @@ add_executable(sbell-client
     commands/WhoAmICommand.cpp
     commands/ObjectsQuery.cpp
     commands/ListVMsCommand.cpp
+<<<<<<< HEAD
+=======
+    commands/IdentifierResolver.cpp
+    commands/PowerActionRunner.cpp
+    commands/PowerArgs.cpp
+    commands/ActionTarget.cpp
+    commands/VdiQuery.cpp
+>>>>>>> arena/bc9d2222-pvm-control-engine
     commands/VMCommand.cpp
     commands/VMActionCommand.cpp
     commands/VMStatusCommand.cpp
     commands/VMInfoCommand.cpp
+    commands/ListVDIsCommand.cpp
+    commands/VDICommand.cpp
+    commands/VDIActionCommand.cpp
+    commands/VDIStatusCommand.cpp
+    commands/VDITemplateCommand.cpp
+    commands/VDITemplateStatusCommand.cpp
+    commands/VDITemplateActionCommand.cpp
     commands/ClusterCommand.cpp
 
     utils/Process.cpp
@@ -46,6 +61,7 @@ add_executable(parse-smoke
     commands/ListVMsCommand.cpp
     commands/VMStatusCommand.cpp
     commands/VMInfoCommand.cpp
+    commands/IdentifierResolver.cpp
     commands/ClusterCommand.cpp
 
     utils/Process.cpp

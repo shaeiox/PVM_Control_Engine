@@ -1,5 +1,10 @@
 #include "VMCommand.hpp"
 
+<<<<<<< HEAD
+=======
+#include "PowerActionRunner.hpp"
+#include "PowerArgs.hpp"
+>>>>>>> arena/bc9d2222-pvm-control-engine
 #include "VMActionCommand.hpp"
 #include "VMInfoCommand.hpp"
 #include "VMStatusCommand.hpp"
@@ -14,6 +19,7 @@ namespace {
 
 string usage() {
     return "Usage: sbell-client vm "
+<<<<<<< HEAD
         "<status|info|start|stop|pause|resume|reset|kill> [id] [--yes]";
 }
 
@@ -25,6 +31,10 @@ bool isPowerAction(const string& action) {
         || action == "resume"
         || action == "reset"
         || action == "kill";
+=======
+        "<status|info|start|stop|pause|resume|reset|kill> [id] [--yes]\n"
+        "       sbell-client vm <number|uuid|name>";
+>>>>>>> arena/bc9d2222-pvm-control-engine
 }
 
 }
@@ -46,6 +56,18 @@ string VMCommand::execute() {
     const string& action = args[1];
 
     if (action == "status") {
+<<<<<<< HEAD
+=======
+        // The status view is the table of ALL VMs; a single VM in
+        // detail is `vm <id>` or `vm info <id>`, so extra arguments
+        // here are a mistake, not something to silently ignore.
+        if (args.size() != 2) {
+            throw runtime_error(
+                "Usage: sbell-client vm status"
+            );
+        }
+
+>>>>>>> arena/bc9d2222-pvm-control-engine
         return VMStatusCommand(client).execute();
     }
 
@@ -59,14 +81,29 @@ string VMCommand::execute() {
         return VMInfoCommand(client, args[2]).execute();
     }
 
+<<<<<<< HEAD
     if (isPowerAction(action)) {
         return runPowerAction(action);
     }
 
+=======
+    if (PowerActionRunner::isPowerAction(action)) {
+        return runPowerAction(action);
+    }
+
+    // Bare identifier shorthand: `vm <number|uuid|name>` is exactly
+    // `vm info <...>`. Anything that is not one of the keywords above
+    // and is the only remaining argument is treated as a VM id.
+    if (args.size() == 2) {
+        return VMInfoCommand(client, action).execute();
+    }
+
+>>>>>>> arena/bc9d2222-pvm-control-engine
     throw runtime_error(usage());
 }
 
 string VMCommand::runPowerAction(const string& action) {
+<<<<<<< HEAD
     bool assumeYes = false;
     string id;
 
@@ -98,4 +135,21 @@ string VMCommand::runPowerAction(const string& action) {
     }
 
     return VMActionCommand(client, action, id, assumeYes).execute();
+=======
+    // Remaining arguments: exactly one VM identifier, optionally with
+    // --yes / -y to skip the confirmation of destructive actions.
+    PowerArgs parsed = PowerArgsParser::parse(
+        args,
+        2,
+        usage(),
+        "Usage: sbell-client vm " + action + " <number|uuid|name> [--yes]"
+    );
+
+    return VMActionCommand(
+        client,
+        action,
+        parsed.id,
+        parsed.assumeYes
+    ).execute();
+>>>>>>> arena/bc9d2222-pvm-control-engine
 }

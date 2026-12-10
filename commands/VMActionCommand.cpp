@@ -1,5 +1,6 @@
 #include "VMActionCommand.hpp"
 
+<<<<<<< HEAD
 #include "ObjectsQuery.hpp"
 #include "VMInfoCommand.hpp"
 
@@ -8,6 +9,12 @@
 
 #include <iostream>
 #include <stdexcept>
+=======
+#include "ActionTarget.hpp"
+#include "ObjectsQuery.hpp"
+#include "PowerActionRunner.hpp"
+
+>>>>>>> arena/bc9d2222-pvm-control-engine
 #include <string>
 #include <vector>
 
@@ -27,7 +34,10 @@ VMActionCommand::VMActionCommand(
 }
 
 string VMActionCommand::execute() {
+<<<<<<< HEAD
     // The object list resolves the identifier and provides the UUID.
+=======
+>>>>>>> arena/bc9d2222-pvm-control-engine
     string xml = ObjectsQuery::fetch(client);
 
     // UnAuthorized / error payloads go out untouched so CliApp can react.
@@ -35,6 +45,7 @@ string VMActionCommand::execute() {
         return xml;
     }
 
+<<<<<<< HEAD
     vector<VmRecord> vms = ObjectsQuery::parseVms(xml);
 
     // Throws with a helpful message when the identifier does not resolve.
@@ -113,4 +124,38 @@ string VMActionCommand::buildParams(const string& uuid) const {
     }
 
     return "<vm_key>" + uuid + "</vm_key>";
+=======
+    PowerFamily own{"VM", "vms", "No virtual machines found.", {}};
+
+    for (const VmRecord& vm : ObjectsQuery::parseVms(xml)) {
+        own.items.push_back({vm.index, vm.name, vm.uuid});
+    }
+
+    // Row numbers and names resolve within the VM list; a UUID-shaped id
+    // may name an object in any family, so fetch the others then.
+    vector<PowerFamily> others;
+
+    if (ActionTargetResolver::usesGlobalSearch(id)) {
+        ActionTargetResolver::FamilyFetch fetched =
+            ActionTargetResolver::fetchOtherFamilies(client, own.noun);
+
+        if (!fetched.failureRaw.empty()) {
+            return fetched.failureRaw;
+        }
+
+        others = fetched.families;
+    }
+
+    PowerTarget target = ActionTargetResolver::resolve(own, others, id);
+
+    return PowerActionRunner::run(
+        client,
+        target.noun,
+        action,
+        target.number,
+        target.name,
+        target.uuid,
+        assumeYes
+    );
+>>>>>>> arena/bc9d2222-pvm-control-engine
 }

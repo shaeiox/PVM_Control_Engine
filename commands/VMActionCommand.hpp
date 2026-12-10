@@ -7,6 +7,7 @@
 using namespace std;
 
 // `vm pause|resume|reset|kill|stop|start <id> [--yes]` — power actions
+<<<<<<< HEAD
 // on a single VM, run through `sbell vm <action> <params> <token>`.
 //
 // The identifier resolves exactly like `vm info` (row number, UUID or
@@ -16,6 +17,16 @@ using namespace std;
 //
 // Destructive actions (kill, reset, stop) ask for confirmation first,
 // unless the command was run with --yes / -y.
+=======
+// on a single VM, executed by the shared PowerActionRunner engine.
+//
+// Row numbers and names resolve within the VM list (scoped, matching
+// what `vms` shows); a UUID-shaped id resolves globally across VMs,
+// desktops and templates (ActionTargetResolver), so
+// `vm stop <desktop-uuid>` works — and the reverse via `vdi <action>`.
+// Only the UUID that came back from the server is embedded into the
+// sbell params; user input never reaches it.
+>>>>>>> arena/bc9d2222-pvm-control-engine
 class VMActionCommand : public BaseCommand {
 public:
     // 'action' is one of pause/resume/reset/kill/stop/start,
@@ -30,6 +41,7 @@ public:
     string execute() override;
 
 private:
+<<<<<<< HEAD
     // True for actions that can damage state and must be confirmed.
     static bool isDestructive(const string& action);
 
@@ -42,6 +54,8 @@ private:
     // <vm_start> payload (values fixed for now), the rest just the <vm_key>.
     string buildParams(const string& uuid) const;
 
+=======
+>>>>>>> arena/bc9d2222-pvm-control-engine
     string action;
     string id;
     bool assumeYes;
