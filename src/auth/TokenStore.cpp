@@ -16,7 +16,7 @@ namespace fs = std::filesystem;
 
 namespace pvm {
 
-// ~/.config/sbell-client/token
+// ~/.config/pce/token
 static string tokenFilePath() {
     const char* home = getenv("HOME");
 
@@ -24,7 +24,7 @@ static string tokenFilePath() {
         throw runtime_error("HOME is not set; cannot locate the token file");
     }
 
-    return string(home) + "/.config/sbell-client/token";
+    return string(home) + "/.config/pce/token";
 }
 
 string TokenStore::load() {
@@ -35,7 +35,7 @@ string TokenStore::load() {
 
     if (token.empty()) {
         throw runtime_error(
-            "Not logged in. Please run 'sbell-client login <username>' first."
+            "Not logged in. Please run 'pce login <username>' first."
         );
     }
 

@@ -17,9 +17,9 @@ namespace pvm {
 namespace {
 
 string usage() {
-    return "Usage: sbell-client vm "
+    return "Usage: pce vm "
         "<status|info|start|stop|pause|resume|reset|kill> [id] [--yes]\n"
-        "       sbell-client vm <number|uuid|name>";
+        "       pce vm <number|uuid|name>";
 }
 
 }
@@ -46,7 +46,7 @@ string VMCommand::execute() {
         // here are a mistake, not something to silently ignore.
         if (args.size() != 2) {
             throw runtime_error(
-                "Usage: sbell-client vm status"
+                "Usage: pce vm status"
             );
         }
 
@@ -56,7 +56,7 @@ string VMCommand::execute() {
     if (action == "info") {
         if (args.size() != 3) {
             throw runtime_error(
-                "Usage: sbell-client vm info <number|uuid|name>"
+                "Usage: pce vm info <number|uuid|name>"
             );
         }
 
@@ -84,7 +84,7 @@ string VMCommand::runPowerAction(const string& action) {
         args,
         2,
         usage(),
-        "Usage: sbell-client vm " + action + " <number|uuid|name> [--yes]"
+        "Usage: pce vm " + action + " <number|uuid|name> [--yes]"
     );
 
     return VMActionCommand(

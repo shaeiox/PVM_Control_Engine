@@ -61,8 +61,8 @@ add_library(pvm_core STATIC
 
 target_include_directories(pvm_core PUBLIC include)
 
-add_executable(sbell-client src/main.cpp)
-target_link_libraries(sbell-client PRIVATE pvm_core)
+add_executable(pce src/main.cpp)
+target_link_libraries(pce PRIVATE pvm_core)
 
 # Offline smoke test: feeds a saved `sbell user objects` response through
 # the parsers/formatters without needing a live sbell session.

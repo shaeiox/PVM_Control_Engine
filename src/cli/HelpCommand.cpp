@@ -9,10 +9,10 @@ using namespace std;
 namespace pvm {
 
 int HelpCommand::run() {
-    cout << "sbell-client - command line interface for sbell\n"
+    cout << "pce - command line interface for sbell\n"
          << "\n"
          << "Usage:\n"
-         << "  sbell-client <command> [arguments]\n"
+         << "  pce <command> [arguments]\n"
          << "\n";
 
     ListCommandsCommand().printCommands();
@@ -23,30 +23,30 @@ int HelpCommand::run() {
          << "  -V, --version      Same as 'version'\n"
          << "\n"
          << "Examples:\n"
-         << "  sbell-client login admin\n"
-         << "  sbell-client vms\n"
-         << "  sbell-client vm status\n"
-         << "  sbell-client vm info 18\n"
-         << "  sbell-client vm info Oracle\n"
-         << "  sbell-client vm Oracle\n"
-         << "  sbell-client vm start 3\n"
-         << "  sbell-client vm stop 3 --yes\n"
-         << "  sbell-client vdis\n"
-         << "  sbell-client vdi status 1\n"
-         << "  sbell-client vdi 2\n"
-         << "  sbell-client vdi template\n"
-         << "  sbell-client vdi template Win10\n"
-         << "  sbell-client vdi template stop 1 --yes\n"
-         << "  sbell-client vdi stop 2 --yes\n"
-         << "  sbell-client vm stop <UUID>\n"
-         << "  sbell-client cluster\n";
+         << "  pce login admin\n"
+         << "  pce vms\n"
+         << "  pce vm status\n"
+         << "  pce vm info 18\n"
+         << "  pce vm info Oracle\n"
+         << "  pce vm Oracle\n"
+         << "  pce vm start 3\n"
+         << "  pce vm stop 3 --yes\n"
+         << "  pce vdis\n"
+         << "  pce vdi status 1\n"
+         << "  pce vdi 2\n"
+         << "  pce vdi template\n"
+         << "  pce vdi template Win10\n"
+         << "  pce vdi template stop 1 --yes\n"
+         << "  pce vdi stop 2 --yes\n"
+         << "  pce vm stop <UUID>\n"
+         << "  pce cluster\n";
 
     return 0;
 }
 
 void HelpCommand::printUsage() {
-    cerr << "Usage: sbell-client <command> [arguments]" << endl;
-    cerr << "Run 'sbell-client help' for more information." << endl;
+    cerr << "Usage: pce <command> [arguments]" << endl;
+    cerr << "Run 'pce help' for more information." << endl;
 }
 
 }

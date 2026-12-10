@@ -14,7 +14,7 @@ class SessionExpired : public std::runtime_error {
 public:
     SessionExpired()
         : std::runtime_error(
-            "UnAuthorized. Please run 'sbell-client login <username>' first."
+            "UnAuthorized. Please run 'pce login <username>' first."
         ) {}
 };
 

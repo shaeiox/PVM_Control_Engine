@@ -14,7 +14,7 @@ namespace pvm {
 
 int LoginCommand::run(const vector<string>& args) {
     if (args.size() != 2) {
-        cerr << "Usage: sbell-client login <username>" << endl;
+        cerr << "Usage: pce login <username>" << endl;
 
         return 2;
     }

@@ -54,8 +54,5 @@ int ListCommandsCommand::run() {
 
     return 0;
 }
-<<<<<<< HEAD:cli/ListCommandsCommand.cpp
-=======
 
 }
->>>>>>> e42fcd2 (Restructure into include/pvm + src with a shared pvm_core library (Phase 1)):src/cli/ListCommandsCommand.cpp

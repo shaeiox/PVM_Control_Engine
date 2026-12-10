@@ -19,9 +19,9 @@ namespace pvm {
 namespace {
 
 string usage() {
-    return "Usage: sbell-client vdi "
+    return "Usage: pce vdi "
         "<status|template|start|stop|pause|resume|reset|kill> [id] [--yes]\n"
-        "       sbell-client vdi <number|uuid|name>";
+        "       pce vdi <number|uuid|name>";
 }
 
 }
@@ -45,7 +45,7 @@ string VDICommand::execute() {
     if (subcommand == "status") {
         if (args.size() != 3) {
             throw runtime_error(
-                "Usage: sbell-client vdi status <number|uuid|name>"
+                "Usage: pce vdi status <number|uuid|name>"
             );
         }
 
@@ -89,7 +89,7 @@ string VDICommand::runPowerAction(const string& action) {
         args,
         2,
         usage(),
-        "Usage: sbell-client vdi " + action + " <number|uuid|name> [--yes]"
+        "Usage: pce vdi " + action + " <number|uuid|name> [--yes]"
     );
 
     return VDIActionCommand(
@@ -112,7 +112,7 @@ string VDICommand::runTemplatePowerAction() {
         args,
         3,
         usage(),
-        "Usage: sbell-client vdi template "
+        "Usage: pce vdi template "
         "<start|stop|pause|resume|reset|kill> <number|uuid|name> [--yes]"
     );
 

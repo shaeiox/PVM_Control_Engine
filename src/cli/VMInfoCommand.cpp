@@ -44,7 +44,7 @@ string VMInfoCommand::execute() {
 int VMInfoCommand::resolve(const vector<VmRecord>& vms, const string& id) {
     if (id.empty()) {
         throw runtime_error(
-            "Usage: sbell-client vm info <number|uuid|name>"
+            "Usage: pce vm info <number|uuid|name>"
         );
     }
 

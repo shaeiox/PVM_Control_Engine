@@ -147,7 +147,7 @@ int IdentifierResolver::resolve(
             throw runtime_error(
                 "No " + noun + " with number " + id
                 + " (available: 1.." + to_string(items.size()) + ")."
-                + " Run 'sbell-client " + listCommand + "' to list them."
+                + " Run 'pce " + listCommand + "' to list them."
             );
         }
     }
@@ -195,7 +195,7 @@ int IdentifierResolver::resolve(
 
     throw runtime_error(
         "No " + noun + " matches '" + id + "'."
-        + " Run 'sbell-client " + listCommand + "' to list them."
+        + " Run 'pce " + listCommand + "' to list them."
     );
 }
 

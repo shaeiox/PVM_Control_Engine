@@ -7,7 +7,7 @@ using namespace std;
 namespace pvm {
 
 int VersionCommand::run() {
-    cout << "sbell-client " << VERSION << endl;
+    cout << "pce " << VERSION << endl;
 
     return 0;
 }
