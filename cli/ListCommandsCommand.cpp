@@ -18,8 +18,6 @@ void ListCommandsCommand::printCommands() {
          << "                       resume <id>         Resume a paused VM\n"
          << "                       reset <id> [--yes]  Reset a VM (asks for confirmation)\n"
          << "                       kill <id> [--yes]   Force-kill a VM (asks for confirmation)\n"
-<<<<<<< HEAD
-=======
          << "                       <id>                Show one VM (shorthand for 'vm info <id>')\n"
          << "  vdis               List virtual desktops, all families (numbered, with UUID)\n"
          << "  vdi <action>       Manage virtual desktops and templates:\n"
@@ -43,7 +41,6 @@ void ListCommandsCommand::printCommands() {
          << "        family works with vm/vdi/vdi template start|stop|pause|\n"
          << "        resume|reset|kill. Row numbers and names stay scoped to\n"
          << "        each list; 'info'/'status' views are family-specific.\n"
->>>>>>> arena/bc9d2222-pvm-control-engine
          << "  cluster            Show cluster / node status\n"
          << "  commands           List available commands\n"
          << "  help               Show help\n"

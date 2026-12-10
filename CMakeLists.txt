@@ -5,6 +5,11 @@ project(PVM_Control_Engine)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Keep the build warning-clean.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-Wall -Wextra)
+endif()
+
 add_executable(sbell-client
     main.cpp
 
@@ -24,14 +29,11 @@ add_executable(sbell-client
     commands/WhoAmICommand.cpp
     commands/ObjectsQuery.cpp
     commands/ListVMsCommand.cpp
-<<<<<<< HEAD
-=======
     commands/IdentifierResolver.cpp
     commands/PowerActionRunner.cpp
     commands/PowerArgs.cpp
     commands/ActionTarget.cpp
     commands/VdiQuery.cpp
->>>>>>> arena/bc9d2222-pvm-control-engine
     commands/VMCommand.cpp
     commands/VMActionCommand.cpp
     commands/VMStatusCommand.cpp
