@@ -14,8 +14,8 @@ namespace pvm {
 string VMStatusCommand::execute() {
     string xml = ObjectsQuery::fetch(client);
 
-    // UnAuthorized / error payloads go out untouched so CliApp can react.
-    if (!ObjectsQuery::isSuccess(xml)) {
+    // Error payloads go out untouched so the user sees exactly what sbell said.
+    if (!SbellClient::isSuccess(xml)) {
         return xml;
     }
 

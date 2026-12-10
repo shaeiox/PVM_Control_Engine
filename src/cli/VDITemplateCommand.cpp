@@ -14,7 +14,7 @@ namespace pvm {
 string VDITemplateCommand::execute() {
     VdiQuery::DesktopList templates = VdiQuery::fetchTemplates(client);
 
-    // UnAuthorized / error payloads go out untouched so CliApp can react.
+    // Error payloads go out untouched so the user sees exactly what sbell said.
     if (!templates.failureRaw.empty()) {
         return templates.failureRaw;
     }

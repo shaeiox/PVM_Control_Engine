@@ -17,8 +17,10 @@ namespace pvm {
 // and `vdi <action>`, so row numbers always agree with what the user saw.
 class VdiQuery {
 public:
-    // Either the parsed records or the raw failure payload (UnAuthorized
-    // / error) to pass through untouched so CliApp can react.
+    // Either the parsed records or the raw failure payload: error
+    // payloads pass through untouched so the user sees exactly what
+    // sbell said (an expired session throws SessionExpired from
+    // SbellClient before this point).
     struct DesktopList {
         std::vector<DesktopRecord> records;
         std::string failureRaw;
@@ -35,9 +37,6 @@ public:
 
     // Runs the query for one type and returns sbell's raw response.
     static std::string fetch(SbellClient& client, const std::string& type);
-
-    // True when the response carries <status>success</status>.
-    static bool isSuccess(const std::string& xml);
 
     // All desktop families merged and renumbered 1..N. A failed query on
     // the verified (first) type surfaces as failureRaw; failures on

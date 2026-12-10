@@ -81,7 +81,7 @@ ActionTargetResolver::FamilyFetch ActionTargetResolver::fetchOtherFamilies(
     if (excludeNoun != "VM") {
         string xml = ObjectsQuery::fetch(client);
 
-        if (!ObjectsQuery::isSuccess(xml)) {
+        if (!SbellClient::isSuccess(xml)) {
             result.failureRaw = xml;
 
             return result;

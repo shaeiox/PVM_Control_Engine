@@ -49,7 +49,7 @@ int main(int argc, char* argv[]) {
 
     const string xml = buffer.str();
 
-    if (!pvm::ObjectsQuery::isSuccess(xml)) {
+    if (!pvm::SbellClient::isSuccess(xml)) {
         return fail("response is not a success payload");
     }
 

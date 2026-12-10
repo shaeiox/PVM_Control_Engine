@@ -2,6 +2,7 @@
 
 #include <pvm/sbell/ObjectsQuery.hpp>
 
+#include <pvm/core/Convert.hpp>
 #include <pvm/core/Format.hpp>
 #include <pvm/core/Xml.hpp>
 
@@ -17,8 +18,8 @@ namespace pvm {
 string ClusterCommand::execute() {
     string xml = ObjectsQuery::fetch(client);
 
-    // UnAuthorized / error payloads go out untouched so CliApp can react.
-    if (!ObjectsQuery::isSuccess(xml)) {
+    // Error payloads go out untouched so the user sees exactly what sbell said.
+    if (!SbellClient::isSuccess(xml)) {
         return xml;
     }
 
@@ -72,14 +73,14 @@ bool ClusterCommand::parseConfig(const string& xml, ClusterNode& out) {
     const string usage = Xml::sub(node, "resource_usage");
 
     out.uptime = Xml::text(usage, "uptime");
-    out.load1 = Format::toDouble(Xml::text(usage, "load_average_1m"));
-    out.load5 = Format::toDouble(Xml::text(usage, "load_average_5m"));
-    out.load15 = Format::toDouble(Xml::text(usage, "load_average_15m"));
+    out.load1 = Convert::toDouble(Xml::text(usage, "load_average_1m"));
+    out.load5 = Convert::toDouble(Xml::text(usage, "load_average_5m"));
+    out.load15 = Convert::toDouble(Xml::text(usage, "load_average_15m"));
 
-    out.totalMemory = Format::toLongLong(
+    out.totalMemory = Convert::toLongLong(
         Xml::text(usage, "total_memory")
     );
-    out.freeMemory = Format::toLongLong(
+    out.freeMemory = Convert::toLongLong(
         Xml::text(usage, "free_memory")
     );
 
@@ -92,8 +93,8 @@ bool ClusterCommand::parseConfig(const string& xml, ClusterNode& out) {
 
     const string root = Xml::sub(usage, "root");
 
-    out.rootTotal = Format::toLongLong(Xml::text(root, "total"));
-    out.rootFree = Format::toLongLong(Xml::text(root, "free"));
+    out.rootTotal = Convert::toLongLong(Xml::text(root, "total"));
+    out.rootFree = Convert::toLongLong(Xml::text(root, "free"));
 
     return true;
 }

@@ -137,4 +137,22 @@ string Xml::trim(const string& value) {
     return value.substr(start, end - start);
 }
 
+string Xml::escape(const string& value) {
+    string out;
+    out.reserve(value.size());
+
+    for (char c : value) {
+        switch (c) {
+            case '&':  out += "&amp;";  break;
+            case '<':  out += "&lt;";   break;
+            case '>':  out += "&gt;";   break;
+            case '"':  out += "&quot;"; break;
+            case '\'': out += "&apos;"; break;
+            default:   out += c;        break;
+        }
+    }
+
+    return out;
+}
+
 }

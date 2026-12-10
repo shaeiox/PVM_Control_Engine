@@ -21,12 +21,9 @@ public:
     // Runs the query and returns sbell's raw response.
     static std::string fetch(SbellClient& client);
 
-    // True when the response carries <status>success</status>.
-    // UnAuthorized and error answers are NOT successes: commands pass such
-    // responses through untouched so CliApp can show its login hint.
-    static bool isSuccess(const std::string& xml);
-
     // Flattens every <pvm_vmm_obj> into a VmRecord, numbered in server order.
+    // Use SbellClient::isSuccess to tell a good answer from an error
+    // payload; error payloads are displayed raw.
     static std::vector<VmRecord> parseVms(const std::string& xml);
 };
 
