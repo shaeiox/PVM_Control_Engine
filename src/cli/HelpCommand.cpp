@@ -9,7 +9,7 @@ using namespace std;
 namespace pvm {
 
 int HelpCommand::run() {
-    cout << "pce - command line interface for sbell\n"
+    cout << "pvm_control_engine - command line interface for sbell\n"
          << "\n"
          << "Usage:\n"
          << "  pce <command> [arguments]\n"
