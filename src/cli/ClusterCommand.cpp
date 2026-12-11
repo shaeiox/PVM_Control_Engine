@@ -29,7 +29,7 @@ string ClusterCommand::execute() {
 
     if (!parseConfig(xml, node)) {
         throw runtime_error(
-            "Invalid sbell response: <sball-config> not found"
+            Error::invalidClusterResponse()
         );
     }
 

@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/SbellCommands.hpp>
 
 #include <pvm/cli/ClusterCommand.hpp>
@@ -51,7 +52,7 @@ unique_ptr<BaseCommand> SbellCommands::create(
         return make_unique<ClusterCommand>(client);
     }
 
-    throw runtime_error("Unknown sbell command: " + name);
+    throw runtime_error(Error::unknownSbellCommand(name));
 }
 
 }

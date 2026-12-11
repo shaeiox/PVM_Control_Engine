@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/VMActionCommand.hpp>
 
 #include <pvm/services/PowerActionRunner.hpp>
@@ -26,7 +27,7 @@ string VMActionCommand::execute() {
     string xml = ObjectsQuery::fetch(client);
     const bool ok = SbellClient::isSuccess(xml);
 
-    PowerFamily own{"VM", "vms", "No virtual machines found.", {}};
+    PowerFamily own{"VM", "vms", Error::noVirtualMachines(), {}};
 
     if (ok) {
         for (const VmRecord& vm : ObjectsQuery::parseVms(xml, client.inventory())) {

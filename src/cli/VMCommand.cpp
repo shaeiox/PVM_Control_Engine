@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/VMCommand.hpp>
 
 #include <pvm/services/PowerActionRunner.hpp>
@@ -17,9 +18,7 @@ namespace pvm {
 namespace {
 
 string usage() {
-    return "Usage: pce vm "
-        "<status|info|start|stop|pause|resume|reset|kill> [id] [--yes]\n"
-        "       pce vm <number|uuid|name>";
+    return Error::vmUsage();
 }
 
 }
@@ -46,7 +45,7 @@ string VMCommand::execute() {
         // here are a mistake, not something to silently ignore.
         if (args.size() != 2) {
             throw runtime_error(
-                "Usage: pce vm status"
+                Error::vmStatusUsage()
             );
         }
 
@@ -56,7 +55,7 @@ string VMCommand::execute() {
     if (action == "info") {
         if (args.size() != 3) {
             throw runtime_error(
-                "Usage: pce vm info <number|uuid|name>"
+                Error::vmInfoUsage()
             );
         }
 
@@ -84,7 +83,7 @@ string VMCommand::runPowerAction(const string& action) {
         args,
         2,
         usage(),
-        "Usage: pce vm " + action + " <number|uuid|name> [--yes]"
+        Error::powerUsage("vm", action)
     );
 
     return VMActionCommand(

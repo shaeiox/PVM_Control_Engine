@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/logging/Logger.hpp>
 #include <pvm/cli/VersionCommand.hpp>
 #include <cerrno>
@@ -64,7 +65,7 @@ std::string valueJson(const LogValue& v) {
     s << std::fixed << std::setprecision(3) << std::get<double>(v.data);
     return s.str();
 }
-[[noreturn]] void ioError() { throw std::runtime_error("Logging I/O unavailable"); }
+[[noreturn]] void ioError() { throw std::runtime_error(Error::loggingIoUnavailable()); }
 int openManaged(int dir, const char* name) {
     int fd = ::openat(dir, name, O_RDWR | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0660);
     if (fd < 0) ioError();
@@ -106,9 +107,7 @@ void Logger::close() noexcept {
 void Logger::warning() noexcept {
     if (!warned_) {
         warned_ = true;
-        const char message[] = "Warning: PCE logging unavailable; continuing without logs. Run 'pce logs status'.\n";
-        // A single bounded best-effort diagnostic, never stdout or a payload.
-        (void)::write(STDERR_FILENO, message, sizeof(message) - 1);
+        Error::showLoggingUnavailable();
     }
 }
 std::string Logger::makeId() {

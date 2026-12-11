@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/LoginCommand.hpp>
 
 #include <pvm/auth/Login.hpp>
@@ -14,7 +15,7 @@ namespace pvm {
 
 int LoginCommand::run(const vector<string>& args, PromptReader* prompts) {
     if (args.size() != 2) {
-        cerr << "Usage: pce login <username>" << endl;
+        Error::show(Error::loginUsage());
 
         return 2;
     }
@@ -25,7 +26,7 @@ int LoginCommand::run(const vector<string>& args, PromptReader* prompts) {
     if (prompts) password = prompts->readPrompt("Password: ", true);
     else {
         char* input = getpass("Password: ");
-        if (!input) throw runtime_error("Failed to read password");
+        if (!input) throw runtime_error(Error::passwordReadFailed());
         password = input;
         // getpass uses a static buffer; clear its previous contents promptly.
         for (char* p = input; *p; ++p) *p = '\0';

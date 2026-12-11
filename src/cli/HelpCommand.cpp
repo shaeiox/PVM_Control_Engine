@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/HelpCommand.hpp>
 
 #include <pvm/cli/ListCommandsCommand.hpp>
@@ -50,8 +51,8 @@ int HelpCommand::run() {
 }
 
 void HelpCommand::printUsage() {
-    cerr << "Usage: pce <command> [arguments]" << endl;
-    cerr << "Run 'pce help' for more information." << endl;
+    Error::show(Error::cliUsage());
+    Error::show(Error::helpHint());
 }
 
 }

@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/LoggingCommand.hpp>
 #include <pvm/logging/Logger.hpp>
 #include <filesystem>
@@ -44,12 +45,12 @@ int LoggingCommand::run(const std::vector<std::string>& args, const LogSettings&
             }
             ::close(dir);
             std::cout << "directory_writable=true\nmanaged_files=" << files << "\nmanaged_bytes=" << bytes << '\n';
-            if (!safe) throw std::runtime_error("Unsafe log file (symlink or hard link)");
+            if (!safe) throw std::runtime_error(Error::unsafeLogFile());
             std::cout << "current_run_logging=" << (Logger::instance().enabled() ? "active" : "inactive") << '\n';
             return c.enabled && Logger::instance().config().enabled && !Logger::instance().enabled() ? 1 : 0;
         } catch (const std::exception& e) {
             std::cout << "directory_ready=false\n";
-            std::cerr << "Logging status: " << e.what() << '\n';
+            Error::show(Error::loggingStatusFailure(e.what()));
             return 1;
         }
     }
@@ -60,8 +61,7 @@ int LoggingCommand::run(const std::vector<std::string>& args, const LogSettings&
     } else if (args.size() == 4 && args[0] == "config" && args[1] == "set") {
         key = args[2]; value = args[3];
     } else {
-        throw std::runtime_error("Usage: pce logs <status|enable|disable>\n"
-            "       pce config show\n       pce config set logging.<enabled|directory|level|max_bytes|archives> <value>");
+        throw std::runtime_error(Error::loggingUsage());
     }
     settings.set(key, value);
     // Only allowlisted configuration keys, never arbitrary values/paths.

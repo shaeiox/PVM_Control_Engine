@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/VDICommand.hpp>
 
 #include <pvm/services/PowerActionRunner.hpp>
@@ -19,9 +20,7 @@ namespace pvm {
 namespace {
 
 string usage() {
-    return "Usage: pce vdi "
-        "<status|template|start|stop|pause|resume|reset|kill> [id] [--yes]\n"
-        "       pce vdi <number|uuid|name>";
+    return Error::vdiUsage();
 }
 
 }
@@ -45,7 +44,7 @@ string VDICommand::execute() {
     if (subcommand == "status") {
         if (args.size() != 3) {
             throw runtime_error(
-                "Usage: pce vdi status <number|uuid|name>"
+                Error::vdiStatusUsage()
             );
         }
 
@@ -92,7 +91,7 @@ string VDICommand::runPowerAction(const string& action) {
         args,
         2,
         usage(),
-        "Usage: pce vdi " + action + " <number|uuid|name> [--yes]"
+        Error::powerUsage("vdi", action)
     );
 
     return VDIActionCommand(
@@ -115,8 +114,7 @@ string VDICommand::runTemplatePowerAction() {
         args,
         3,
         usage(),
-        "Usage: pce vdi template "
-        "<start|stop|pause|resume|reset|kill> <number|uuid|name> [--yes]"
+        Error::vdiTemplatePowerUsage()
     );
 
     return VDITemplateActionCommand(

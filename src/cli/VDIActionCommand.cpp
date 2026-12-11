@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/VDIActionCommand.hpp>
 
 #include <pvm/services/PowerActionRunner.hpp>
@@ -25,7 +26,7 @@ VDIActionCommand::VDIActionCommand(
 string VDIActionCommand::execute() {
     VdiQuery::DesktopList list = VdiQuery::fetchAllDesktops(client);
 
-    PowerFamily own{"Desktop", "vdis", "No virtual desktops found.", {}};
+    PowerFamily own{"Desktop", "vdis", Error::noVirtualDesktops(), {}};
 
     for (const DesktopRecord& d : list.records) {
         own.items.push_back({d.index, d.name, d.uuid});

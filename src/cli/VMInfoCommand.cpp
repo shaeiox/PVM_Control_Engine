@@ -46,7 +46,7 @@ string VMInfoCommand::execute() {
 int VMInfoCommand::resolve(const vector<VmRecord>& vms, const string& id) {
     if (id.empty()) {
         throw runtime_error(
-            "Usage: pce vm info <number|uuid|name>"
+            Error::vmInfoUsage()
         );
     }
 
@@ -63,7 +63,7 @@ int VMInfoCommand::resolve(const vector<VmRecord>& vms, const string& id) {
         id,
         "VM",
         "vms",
-        "No virtual machines found."
+        Error::noVirtualMachines()
     );
 }
 

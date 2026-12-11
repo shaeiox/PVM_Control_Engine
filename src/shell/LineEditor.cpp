@@ -84,7 +84,7 @@ void completion(const char*, linenoiseCompletions* output) {
             lastCompletionDisplay = displayKey;
             linenoiseHide(activeEditor);
             if (!result.notice.empty())
-                std::cout << result.notice << "\r\n";
+                Error::showOnTerminal(result.notice);
             for (const auto& value : result.values)
                 std::cout << "  " << InputParser::quote(value) << "\r\n";
             std::cout.flush();
@@ -129,7 +129,7 @@ struct LineEditor::Signals {
             if (::sigaction(number, &action, &old[installed])) {
                 for (std::size_t i = 0; i < installed; ++i)
                     ::sigaction(numbers[i], &old[i], nullptr);
-                throw std::runtime_error("Cannot install terminal signal handlers");
+                throw std::runtime_error(Error::cannotInstallTerminalHandlers());
             }
             ++installed;
         }
@@ -172,7 +172,7 @@ ReadLine LineEditor::read(const std::string& prompt, const Completer& completer)
                            prompt.c_str()) < 0) {
         activeCompleter = nullptr;
         activeEditor = nullptr;
-        throw std::runtime_error("Cannot start terminal editor");
+        throw std::runtime_error(Error::cannotStartEditor());
     }
     lastCompletionDisplay.clear();
     ReadLine result{ReadState::End, "", 0};
@@ -232,13 +232,13 @@ std::string LineEditor::readPrompt(const std::string& prompt, bool secret) {
     // and no buffer containing the password passed to a completion callback.
     TerminalRestore saved;
     if (!saved.valid)
-        throw std::runtime_error("No terminal for interactive prompt");
+        throw std::runtime_error(Error::promptRequiresTerminal());
     termios mode = saved.settings;
     mode.c_lflag |= ICANON | ISIG;
     if (secret)
         mode.c_lflag &= ~ECHO;
     if (::tcsetattr(STDIN_FILENO, TCSANOW, &mode))
-        throw std::runtime_error("Cannot configure prompt");
+        throw std::runtime_error(Error::cannotConfigurePrompt());
     // Backend object names may appear in confirmation text, not terminal codes.
     std::string safePrompt = prompt;
     for (char& c : safePrompt)

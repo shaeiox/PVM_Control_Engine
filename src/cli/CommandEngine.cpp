@@ -92,11 +92,11 @@ int executeCommand(Words args, const LogSettings& settings, const ExecutionOptio
         std::string error;
         if (!validOptions)
             error =
-                "Usage: pce [--query-concurrency <1..6>] [--debug|--no-log] <command> [arguments]";
+                Error::globalOptionsUsage();
         else if (!local)
             error = CommandCatalog::validate(args, options.shell);
         if (!error.empty()) {
-            std::cerr << error << '\n';
+            Error::show(error);
             code = 2;
         } else if (local)
             code = local();
@@ -117,7 +117,7 @@ int executeCommand(Words args, const LogSettings& settings, const ExecutionOptio
         } else if (args[0] == "refresh")
             code = refresh(args, options);
         else if (args[0] == "shell") {
-            std::cerr << "A shell is already active, or no interactive terminal is available.\n";
+            Error::show(Error::shellAlreadyActive());
             code = 2;
         } else {
             if (args[0] == "login")
@@ -135,33 +135,32 @@ int executeCommand(Words args, const LogSettings& settings, const ExecutionOptio
         code = 128 + e.signalNumber;
         command.finish("cancelled",
                        {{"exit_code", code}, {"error_type", "signal"}, {"signal", e.signalNumber}});
-        std::cerr << "Error: " << e.what() << '\n';
+        Error::showException(e);
     } catch (const ActionCancelled& e) {
         if (outcome)
             outcome->cancelled = true;
         command.finish("cancelled", {{"exit_code", 1}, {"error_type", "user_cancelled"}});
-        std::cerr << "Error: " << e.what() << '\n';
+        Error::showException(e);
     } catch (const TokenUnavailable& e) {
         clearInventory(options);
         if (outcome)
             outcome->authenticationRequired = true;
         command.finish("failed", {{"exit_code", 1}, {"error_type", "token_unavailable"}});
-        std::cerr << (options.shell ? "Authentication required.\n" : std::string(e.what()) + "\n");
+        Error::show(options.shell ? Error::authenticationRequired() : e.what());
     } catch (const SessionExpired& e) {
         if (outcome)
             outcome->authenticationRequired = true;
         clearInventory(options);
         command.finish("failed", {{"exit_code", 1}, {"error_type", "unauthorized"}});
-        std::cerr << (options.shell ? "Session expired or unauthorized.\n"
-                                    : std::string(e.what()) + "\n");
+        Error::show(options.shell ? Error::unauthorizedSession() : e.what());
     } catch (const BackendFailure& e) {
         clearInventory(options);
         command.finish("failed", {{"exit_code", 1}, {"error_type", "backend_failure"}});
-        std::cerr << "Error: " << e.what() << '\n';
+        Error::showException(e);
     } catch (const std::exception& e) {
         clearInventory(options);
         command.finish("failed", {{"exit_code", 1}, {"error_type", "cli_error"}});
-        std::cerr << "Error: " << e.what() << '\n';
+        Error::showException(e);
     }
     Logger::instance().close();
     return code;

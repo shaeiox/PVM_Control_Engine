@@ -50,7 +50,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
                 [&] {
                     SbellClient client(TokenStore::load(), options.queryConcurrency);
                     if (!SbellClient::isSuccess(client.execute("user", "whoami")))
-                        throw BackendFailure("Unable to validate session with whoami.");
+                        throw BackendFailure(Error::sessionProbeFailed());
                     return 0;
                 },
                 &outcome);
@@ -59,7 +59,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             if (code && !needsLogin) {
                 // Unreachable/invalid backend is not evidence of bad credentials.
                 // Leave the token intact and exit instead of an automatic retry loop.
-                std::cerr << "Session validation failed; token retained. Retry the shell later.\n";
+                Error::show(Error::sessionValidationFailed());
                 exitCode = code;
                 break;
             }
@@ -70,11 +70,11 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             section = ShellSection::Root;
             try {
                 TokenStore::clear();
-                std::cout << "Login required. Ctrl-C or Ctrl-D cancels and exits the shell.\n";
+                Error::show(Error::loginRequired(), std::cout);
                 while (needsLogin) {
                     const auto username = editor.readPrompt("Username: ", false);
                     if (username.empty() || !InputParser::safeText(username)) {
-                        std::cout << "Enter a non-empty username without control characters.\n";
+                        Error::show(Error::usernameRequired(), std::cout);
                         continue;
                     }
                     CommandOutcome outcome;
@@ -93,7 +93,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
                 exitCode = 128 + e.signalNumber;
                 break;
             } catch (const std::exception& e) {
-                std::cerr << "Cannot establish local session: " << e.what() << '\n';
+                Error::show(Error::localSessionFailure(e.what()));
                 exitCode = 1;
                 break;
             }
@@ -116,10 +116,10 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             break;
         auto parsed = InputParser::parse(line.text);
         if (line.state == ReadState::TooLong)
-            parsed.error = "Input exceeds 4096 bytes; nothing executed.";
+            parsed.error = Error::inputTooLong();
         if (!parsed.error.empty()) {
             executeCommand({"invalid"}, settings, options, [&] {
-                std::cerr << parsed.error << '\n';
+                Error::show(parsed.error);
                 return 2;
             });
             continue;
@@ -133,7 +133,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             continue;
         }
         if (args.empty()) {
-            std::cout << "A command is required after global options.\n";
+            Error::show(Error::commandRequired(), std::cout);
             continue;
         }
         bool rootCommand = section == ShellSection::Root || args[0] == "do";
@@ -166,7 +166,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             auto error = CommandCatalog::validate(args, true);
             int code = executeCommand(args, settings, perCommand, [&] {
                 if (!error.empty()) {
-                    std::cerr << error << '\n';
+                    Error::show(error);
                     return 2;
                 }
                 if (args[0] == "enter") {
@@ -194,13 +194,13 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             continue;
         }
         if (args[0] == "do" && args.size() == 1) {
-            std::cout << "Usage: do <root-command>\n";
+            Error::show(Error::doUsage(), std::cout);
             continue;
         }
         const auto verbError = CommandCatalog::validateSectionVerb(args, section);
         if (!verbError.empty()) {
             executeCommand({"invalid"}, settings, perCommand, [&] {
-                std::cerr << verbError << '\n';
+                Error::show(verbError);
                 return 2;
             });
             continue;

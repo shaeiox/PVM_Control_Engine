@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/logging/Logger.hpp>
 #include <pvm/cli/CliApp.hpp>
 
@@ -86,7 +87,7 @@ int CliApp::runSbellCommand(const vector<string>& args) {
 }
 
 int CliApp::unknownCommand(const string& name) {
-    cerr << "Unknown command: " << name << endl;
+    Error::show(Error::unknownCliCommand(name));
 
     HelpCommand().printUsage();
 

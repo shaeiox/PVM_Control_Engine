@@ -45,7 +45,7 @@ string VDIStatusCommand::execute() {
         id,
         "Desktop",
         "vdis",
-        "No virtual desktops found."
+        Error::noVirtualDesktops()
     );
 
     const DesktopRecord& d = list.records[index];

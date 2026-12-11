@@ -29,15 +29,15 @@ struct InterruptGuard {
         action.sa_handler = interruptHandler;
         ::sigemptyset(&action.sa_mask);
         if (::sigaction(SIGINT, &action, &oldInt))
-            throw std::runtime_error("Cannot install process interrupt handler");
+            throw std::runtime_error(Error::cannotInstallInterruptHandler());
         if (::sigaction(SIGTERM, &action, &oldTerm)) {
             ::sigaction(SIGINT, &oldInt, nullptr);
-            throw std::runtime_error("Cannot install process termination handler");
+            throw std::runtime_error(Error::cannotInstallTerminationHandler());
         }
         if (::sigaction(SIGHUP, &action, &oldHup)) {
             ::sigaction(SIGINT, &oldInt, nullptr);
             ::sigaction(SIGTERM, &oldTerm, nullptr);
-            throw std::runtime_error("Cannot install process hangup handler");
+            throw std::runtime_error(Error::cannotInstallHangupHandler());
         }
     }
     ~InterruptGuard() {
@@ -77,10 +77,10 @@ struct SpawnActions {
     posix_spawn_file_actions_t actions;
     posix_spawnattr_t attributes;
     SpawnActions() {
-        if (::posix_spawn_file_actions_init(&actions)) throw std::runtime_error("Cannot initialize spawn actions");
+        if (::posix_spawn_file_actions_init(&actions)) throw std::runtime_error(Error::cannotInitializeSpawnActions());
         if (::posix_spawnattr_init(&attributes)) {
             ::posix_spawn_file_actions_destroy(&actions);
-            throw std::runtime_error("Cannot initialize spawn attributes");
+            throw std::runtime_error(Error::cannotInitializeSpawnAttributes());
         }
     }
     ~SpawnActions() {
@@ -96,14 +96,14 @@ int aboveStdio(int fd) {
 }
 void spawn(Child& child, const std::vector<std::string>& args) {
     int pipes[2];
-    if (::pipe2(pipes, O_CLOEXEC)) throw std::runtime_error("Failed to create process pipe");
+    if (::pipe2(pipes, O_CLOEXEC)) throw std::runtime_error(Error::cannotCreateProcessPipe());
     Fd readEnd, writeEnd;
     readEnd.value = aboveStdio(pipes[0]);
     writeEnd.value = aboveStdio(pipes[1]);
-    if (readEnd.value < 0 || writeEnd.value < 0) throw std::runtime_error("Cannot allocate process descriptors");
+    if (readEnd.value < 0 || writeEnd.value < 0) throw std::runtime_error(Error::cannotAllocateProcessDescriptors());
     int flags = ::fcntl(readEnd.value, F_GETFL);
     if (flags < 0 || ::fcntl(readEnd.value, F_SETFL, flags | O_NONBLOCK))
-        throw std::runtime_error("Cannot configure process pipe");
+        throw std::runtime_error(Error::cannotConfigureProcessPipe());
 
     std::vector<char*> argv;
     for (const auto& arg : args) argv.push_back(const_cast<char*>(arg.c_str()));
@@ -115,13 +115,13 @@ void spawn(Child& child, const std::vector<std::string>& args) {
         || ::posix_spawn_file_actions_addclose(&setup.actions, writeEnd.value)
         || ::posix_spawnattr_setpgroup(&setup.attributes, 0)
         || ::posix_spawnattr_setflags(&setup.attributes, POSIX_SPAWN_SETPGROUP))
-        throw std::runtime_error("Cannot configure process spawn");
+        throw std::runtime_error(Error::cannotConfigureSpawn());
     pid_t pid;
     int error = ::posix_spawnp(&pid, argv[0], &setup.actions, &setup.attributes, argv.data(), environ);
     if (error) {
         child.span->finish("failed", {{"spawn_errno", error}});
-        if (error == ENOENT) throw std::runtime_error("'sbell' executable not found in PATH");
-        throw std::runtime_error("Cannot start sbell process (errno " + std::to_string(error) + ")");
+        if (error == ENOENT) throw std::runtime_error(Error::sbellExecutableMissing());
+        throw std::runtime_error(Error::processStartFailed(error));
     }
     child.pid = pid;
     child.pipe = readEnd.value;
@@ -137,7 +137,7 @@ void drain(Child& child) {
         if (errno == EINTR) continue;
         if (errno == EAGAIN || errno == EWOULDBLOCK) return;
         child.span->finish("failed", {{"error_type", "output_read"}});
-        throw std::runtime_error("Failed to read sbell output");
+        throw std::runtime_error(Error::cannotReadProcessOutput());
     }
 }
 }
@@ -151,9 +151,9 @@ std::vector<ProcessResult> Process::runBatch(
     const std::vector<std::vector<std::string>>& commands,
     std::size_t concurrency, const Started& started, const Finished& finished
 ) {
-    if (concurrency < 1 || concurrency > 6) throw std::runtime_error("Query concurrency must be between 1 and 6");
+    if (concurrency < 1 || concurrency > 6) throw std::runtime_error(Error::invalidQueryConcurrency());
     for (const auto& args : commands)
-        if (args.empty() || args[0].empty()) throw std::runtime_error("No command provided");
+        if (args.empty() || args[0].empty()) throw std::runtime_error(Error::processCommandMissing());
     InterruptGuard interrupts; // Outlives child guards so cancellation cleanup runs first.
     std::vector<ProcessResult> results(commands.size());
     std::vector<std::unique_ptr<Child>> active(commands.size());
@@ -182,10 +182,10 @@ std::vector<ProcessResult> Process::runBatch(
         // needed in that case, but ordinary data/EOF wakes poll immediately.
         int ready = ::poll(fds.data(), fds.size(), 10);
         checkInterrupted();
-        if (ready < 0 && errno != EINTR) throw std::runtime_error("Failed to poll sbell output");
+        if (ready < 0 && errno != EINTR) throw std::runtime_error(Error::cannotPollProcessOutput());
         if (ready > 0) {
             for (std::size_t i = 0; i < fds.size(); ++i) {
-                if (fds[i].revents & POLLNVAL) throw std::runtime_error("Invalid sbell output descriptor");
+                if (fds[i].revents & POLLNVAL) throw std::runtime_error(Error::invalidProcessOutputDescriptor());
                 if (fds[i].revents & (POLLIN | POLLHUP | POLLERR)) drain(*active[indexes[i]]);
             }
         }
@@ -197,7 +197,7 @@ std::vector<ProcessResult> Process::runBatch(
                 do { pid = ::waitpid(child.pid, &child.status, WNOHANG); } while (pid < 0 && errno == EINTR);
                 if (pid < 0) {
                     child.span->finish("failed", {{"error_type", "process_wait"}});
-                    throw std::runtime_error("Failed to wait for sbell process");
+                    throw std::runtime_error(Error::cannotWaitForProcess());
                 }
                 child.reaped = pid == child.pid;
             }

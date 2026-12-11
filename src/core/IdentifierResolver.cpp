@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/core/IdentifierResolver.hpp>
 
 #include <pvm/core/Format.hpp>
@@ -31,27 +32,6 @@ bool allDigits(const string& value) {
     return true;
 }
 
-// Builds the "N candidates" error when an identifier matches several items.
-string ambiguousError(
-    const string& id,
-    const vector<Identifiable>& items,
-    const vector<int>& matches,
-    const string& noun
-) {
-    string message =
-        "Ambiguous identifier '" + id + "' matches "
-        + to_string(matches.size()) + " " + noun + "s:";
-
-    for (int index : matches) {
-        message += "\n  #" + to_string(items[index].number)
-            + "  " + items[index].name
-            + "  (" + items[index].uuid + ")";
-    }
-
-    message += "\nUse the row number or the full UUID.";
-
-    return message;
-}
 
 }
 
@@ -111,7 +91,7 @@ int IdentifierResolver::matchUuid(
     }
 
     if (matches.size() > 1) {
-        throw runtime_error(ambiguousError(id, items, matches, noun));
+        throw runtime_error(Error::ambiguousIdentifier(id, items, matches, noun));
     }
 
     return -1;
@@ -129,7 +109,7 @@ int IdentifierResolver::resolve(
     }
 
     if (id.empty()) {
-        throw runtime_error("Missing identifier.");
+        throw runtime_error(Error::missingIdentifier());
     }
 
     // 1) Row number from the list view.
@@ -145,9 +125,7 @@ int IdentifierResolver::resolve(
         // 0-9), in which case the uuid/name paths below get a chance.
         if (!looksLikeUuid(id)) {
             throw runtime_error(
-                "No " + noun + " with number " + id
-                + " (available: 1.." + to_string(items.size()) + ")."
-                + " Run 'pce " + listCommand + "' to list them."
+                Error::rowNumberNotFound(noun, id, items.size(), listCommand)
             );
         }
     }
@@ -175,7 +153,7 @@ int IdentifierResolver::resolve(
     }
 
     if (matches.size() > 1) {
-        throw runtime_error(ambiguousError(id, items, matches, noun));
+        throw runtime_error(Error::ambiguousIdentifier(id, items, matches, noun));
     }
 
     // 3b) Case-insensitive name.
@@ -190,12 +168,11 @@ int IdentifierResolver::resolve(
     }
 
     if (matches.size() > 1) {
-        throw runtime_error(ambiguousError(id, items, matches, noun));
+        throw runtime_error(Error::ambiguousIdentifier(id, items, matches, noun));
     }
 
     throw runtime_error(
-        "No " + noun + " matches '" + id + "'."
-        + " Run 'pce " + listCommand + "' to list them."
+        Error::identifierNotFound(noun, id, listCommand)
     );
 }
 

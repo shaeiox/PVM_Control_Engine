@@ -35,6 +35,7 @@ add_library(pvm_core STATIC
     src/logging/Logger.cpp
     src/cli/Application.cpp
     src/cli/LoggingCommand.cpp
+    src/core/Error.cpp
     src/core/Xml.cpp
     src/core/IdentifierResolver.cpp
 
@@ -87,12 +88,17 @@ target_link_libraries(parse-smoke PRIVATE pvm_core)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(error-unit tests/ErrorUnit.cpp)
+    target_link_libraries(error-unit PRIVATE pvm_core)
+    add_test(NAME error-unit COMMAND error-unit)
     add_executable(shell-unit tests/ShellUnit.cpp)
     target_link_libraries(shell-unit PRIVATE pvm_core)
     add_test(NAME shell-unit COMMAND shell-unit)
     add_test(NAME parse-smoke-offline COMMAND parse-smoke ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/logging-smoke.xml)
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME error-catalog-policy
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/ErrorCatalogPolicy.py)
         add_executable(logging-test-driver tests/LoggingDriver.cpp)
         target_link_libraries(logging-test-driver PRIVATE pvm_core)
         add_test(NAME logging-integration
@@ -113,6 +119,6 @@ include(GNUInstallDirs)
 install(TARGETS pce RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES third_party/linenoise/LICENSE
     DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/pce RENAME linenoise-LICENSE)
-install(FILES docs/logging.md docs/query-concurrency.md docs/interactive-shell.md
+install(FILES docs/logging.md docs/query-concurrency.md docs/interactive-shell.md docs/errors.md
     DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/pce)
 install(PROGRAMS scripts/setup-logging.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/pce)
