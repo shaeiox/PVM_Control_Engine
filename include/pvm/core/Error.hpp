@@ -23,12 +23,15 @@ public:
 };
 
 
-// Thrown when sbell has no valid session for our token (expired or
-// revoked). SbellClient::execute() classifies the response and throws
-// this; main() reports it with its usual "Error: ..." line and exit 1.
-//
-// The message is the user-facing hint and matches the wording the CLI
-// has always shown for expired sessions.
+// Token loading and server rejection are distinct typed authentication errors.
+// The interactive engine exposes them as authenticationRequired; one-shot CLI
+// keeps its existing exit-code/message behavior.
+class TokenUnavailable : public std::runtime_error {
+public:
+    TokenUnavailable() : std::runtime_error(
+        "Not logged in. Please run 'pce login <username>' first.") {}
+};
+
 class SessionExpired : public std::runtime_error {
 public:
     SessionExpired()

@@ -706,62 +706,26 @@ static void refreshLineWithCompletion(struct linenoiseState *ls, linenoiseComple
  * the input was consumed by the completeLine() function to navigate the
  * possible completions, and the caller should read for the next characters
  * from stdin. */
+/* PCE: the adapter supplies at most one replacement (unique match or common
+ * prefix). Commit it immediately. Tab is never a preview/original-text cycle. */
 static int completeLine(struct linenoiseState *ls, int keypressed) {
-    linenoiseCompletions lc = { 0, NULL };
-    int nwritten;
-    char c = keypressed;
-
-    completionCallback(ls->buf,&lc);
-    if (lc.len == 0) {
-        linenoiseBeep();
-        ls->in_completion = 0;
-        c = 0;
-    } else {
-        switch(c) {
-            case 9: /* tab */
-                if (ls->in_completion == 0) {
-                    ls->in_completion = 1;
-                    ls->completion_idx = 0;
-                } else {
-                    ls->completion_idx = (ls->completion_idx+1) % (lc.len+1);
-                    if (ls->completion_idx == lc.len) linenoiseBeep();
-                }
-                c = 0;
-                break;
-            case 27: /* escape */
-                /* Re-show original buffer */
-                if (ls->completion_idx < lc.len) refreshLine(ls);
-                ls->in_completion = 0;
-                c = 0;
-                break;
-            default:
-                /* Update buffer and return */
-                if (ls->completion_idx < lc.len) {
-                    if (strlen(lc.cvec[ls->completion_idx]) > ls->buflen) {
-                        ls->overflowed = 1;
-                        ls->in_completion = 0;
-                        freeCompletions(&lc);
-                        return c;
-                    }
-                    nwritten = snprintf(ls->buf,ls->buflen+1,"%s",
-                        lc.cvec[ls->completion_idx]);
-                    ls->len = ls->pos = nwritten;
-                    linenoiseFoldClear(ls);
-                }
-                ls->in_completion = 0;
-                break;
-        }
-
-        /* Show completion or original buffer */
-        if (ls->in_completion && ls->completion_idx < lc.len) {
-            refreshLineWithCompletion(ls,&lc,REFRESH_ALL);
+    linenoiseCompletions lc = {0, NULL};
+    if (keypressed != 9) return keypressed;
+    completionCallback(ls->buf, &lc);
+    ls->in_completion = 0;
+    if (lc.len == 1) {
+        size_t length = strlen(lc.cvec[0]);
+        if (length > ls->buflen) {
+            ls->overflowed = 1;
         } else {
+            memcpy(ls->buf, lc.cvec[0], length + 1);
+            ls->len = ls->pos = length;
+            linenoiseFoldClear(ls);
             refreshLine(ls);
         }
     }
-
     freeCompletions(&lc);
-    return c; /* Return last read character */
+    return 0;
 }
 
 /* Register a callback function to be called for tab-completion. */

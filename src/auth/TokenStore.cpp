@@ -1,5 +1,6 @@
 #include <pvm/logging/Logger.hpp>
 #include <pvm/auth/TokenStore.hpp>
+#include <pvm/core/Error.hpp>
 
 #include <cstdlib>
 #include <cerrno>
@@ -33,13 +34,13 @@ string TokenStore::load() {
     LogSpan load("auth.token_load", LogLevel::Debug);
     string token;
 
-    ifstream file(tokenFilePath());
+    ifstream file;
+    try { file.open(tokenFilePath()); }
+    catch (const std::exception&) { throw TokenUnavailable(); }
     file >> token;
 
     if (token.empty()) {
-        throw runtime_error(
-            "Not logged in. Please run 'pce login <username>' first."
-        );
+        throw TokenUnavailable();
     }
 
     return token;

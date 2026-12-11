@@ -2,6 +2,7 @@
 #include <pvm/shell/LineEditor.hpp>
 #include <pvm/shell/InputParser.hpp>
 #include <pvm/auth/TokenStore.hpp>
+#include <pvm/core/Error.hpp>
 #include <pvm/logging/Logger.hpp>
 #include <iostream>
 #include <signal.h>
@@ -32,6 +33,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
               << "Completion uses local snapshots only; list/refresh loads names.\n";
     recordSessionEvent("shell.started", settings, options);
     bool quit = false;
+    bool verifyToken = true, needsLogin = false;
     int exitCode = 0;
     while (!quit) {
         auto now = tokenRevision();
@@ -39,30 +41,64 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             cache.clear();
             editor.clearHistory();
             revision = now;
+            verifyToken = true;
         }
-        auto complete = [&](const Words& input) {
-            auto words = input;
-            // The last token is still being edited. Do not consume a complete
-            // numeric option value until a space starts the next token.
-            if (words.size() >= 2 && words[words.size() - 2] == "--query-concurrency") {
-                CompletionResult r;
-                for (const char* value : {"1", "2", "3", "4", "5", "6"})
-                    if (std::string(value).compare(0, words.back().size(), words.back()) == 0)
-                        r.values.push_back(value);
-                return r;
+        if (verifyToken && !needsLogin) {
+            CommandOutcome outcome;
+            int code = executeCommand(
+                {"whoami"}, settings, options,
+                [&] {
+                    SbellClient client(TokenStore::load(), options.queryConcurrency);
+                    if (!SbellClient::isSuccess(client.execute("user", "whoami")))
+                        throw BackendFailure("Unable to validate session with whoami.");
+                    return 0;
+                },
+                &outcome);
+            needsLogin = outcome.authenticationRequired;
+            verifyToken = false;
+            if (code && !needsLogin) {
+                // Unreachable/invalid backend is not evidence of bad credentials.
+                // Leave the token intact and exit instead of an automatic retry loop.
+                std::cerr << "Session validation failed; token retained. Retry the shell later.\n";
+                exitCode = code;
+                break;
             }
-            if (words.size() == 1 && words[0].rfind("--", 0) == 0) {
-                CompletionResult r;
-                for (const char* flag : {"--debug", "--no-log", "--query-concurrency"})
-                    if (std::string(flag).compare(0, words[0].size(), words[0]) == 0)
-                        r.values.push_back(flag);
-                return r;
+        }
+        if (needsLogin) {
+            cache.clear();
+            editor.clearHistory();
+            section = ShellSection::Root;
+            try {
+                TokenStore::clear();
+                std::cout << "Login required. Ctrl-C or Ctrl-D cancels and exits the shell.\n";
+                while (needsLogin) {
+                    const auto username = editor.readPrompt("Username: ", false);
+                    if (username.empty() || !InputParser::safeText(username)) {
+                        std::cout << "Enter a non-empty username without control characters.\n";
+                        continue;
+                    }
+                    CommandOutcome outcome;
+                    int code = executeCommand({"login", username}, settings, options, {}, &outcome);
+                    if (code == 129 || code == 130 || code == 143)
+                        throw ProcessInterrupted(code - 128);
+                    if (outcome.cancelled)
+                        throw ActionCancelled();
+                    needsLogin = code != 0;
+                }
+                revision = tokenRevision();
+                verifyToken = false; // A successful login has just issued this token.
+            } catch (const ActionCancelled&) {
+                break;
+            } catch (const ProcessInterrupted& e) {
+                exitCode = 128 + e.signalNumber;
+                break;
+            } catch (const std::exception& e) {
+                std::cerr << "Cannot establish local session: " << e.what() << '\n';
+                exitCode = 1;
+                break;
             }
-            auto flags = options;
-            if (!parseGlobalOptions(words, flags))
-                return CompletionResult{};
-            if (words.empty())
-                words.push_back("");
+        }
+        auto complete = [&](const Words& words) {
             return CommandCatalog::complete(words, section, cache);
         };
         ReadLine line = editor.read(CommandCatalog::prompt(section), complete);
@@ -161,7 +197,21 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             std::cout << "Usage: do <root-command>\n";
             continue;
         }
+        const auto verbError = CommandCatalog::validateSectionVerb(args, section);
+        if (!verbError.empty()) {
+            executeCommand({"invalid"}, settings, perCommand, [&] {
+                std::cerr << verbError << '\n';
+                return 2;
+            });
+            continue;
+        }
         args = CommandCatalog::inSection(args, section);
+        // `do` may carry its own prefix flags. Resolve them before deciding
+        // history/authentication policy, not only inside the execution engine.
+        if (!parseGlobalOptions(args, perCommand) || args.empty()) {
+            executeCommand(args, settings, perCommand);
+            continue;
+        }
         // Section verbs must be exact: 'stpo' must not become a VM name.
         perCommand.exactCommand = !rootCommand;
         bool authentication = args[0] == "login" || args[0] == "logout";
@@ -169,7 +219,11 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             cache.clear();
             editor.clearHistory();
         }
-        int code = executeCommand(args, settings, perCommand);
+        CommandOutcome outcome;
+        int code = executeCommand(args, settings, perCommand, {}, &outcome);
+        needsLogin = outcome.authenticationRequired || (args[0] == "logout" && code == 0);
+        if (authentication && code == 0)
+            revision = tokenRevision();
         if (!code && !authentication)
             editor.remember(line.text);
         if (LineEditor::pendingSignal() == SIGTERM || LineEditor::pendingSignal() == SIGHUP ||

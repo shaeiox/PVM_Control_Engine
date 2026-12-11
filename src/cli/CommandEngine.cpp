@@ -75,11 +75,13 @@ void recordSessionEvent(const char* event, const LogSettings& settings,
     Logger::instance().close();
 }
 int executeCommand(Words args, const LogSettings& settings, const ExecutionOptions& defaults,
-                   const std::function<int()>& local) {
+                   const std::function<int()>& local, CommandOutcome* outcome) {
+    if (outcome)
+        *outcome = {};
     auto options = defaults;
     bool validOptions = parseGlobalOptions(args, options);
     if (!options.exactCommand)
-        args = CommandCatalog::normalize(std::move(args));
+        args = CommandCatalog::normalize(std::move(args), !options.shell);
     prepareLogger(settings, options);
     LogSpan command("command", LogLevel::Info,
                     {{"command", CommandCatalog::label(args)},
@@ -135,12 +137,23 @@ int executeCommand(Words args, const LogSettings& settings, const ExecutionOptio
                        {{"exit_code", code}, {"error_type", "signal"}, {"signal", e.signalNumber}});
         std::cerr << "Error: " << e.what() << '\n';
     } catch (const ActionCancelled& e) {
+        if (outcome)
+            outcome->cancelled = true;
         command.finish("cancelled", {{"exit_code", 1}, {"error_type", "user_cancelled"}});
         std::cerr << "Error: " << e.what() << '\n';
+    } catch (const TokenUnavailable& e) {
+        clearInventory(options);
+        if (outcome)
+            outcome->authenticationRequired = true;
+        command.finish("failed", {{"exit_code", 1}, {"error_type", "token_unavailable"}});
+        std::cerr << (options.shell ? "Authentication required.\n" : std::string(e.what()) + "\n");
     } catch (const SessionExpired& e) {
+        if (outcome)
+            outcome->authenticationRequired = true;
         clearInventory(options);
         command.finish("failed", {{"exit_code", 1}, {"error_type", "unauthorized"}});
-        std::cerr << "Error: " << e.what() << '\n';
+        std::cerr << (options.shell ? "Session expired or unauthorized.\n"
+                                    : std::string(e.what()) + "\n");
     } catch (const BackendFailure& e) {
         clearInventory(options);
         command.finish("failed", {{"exit_code", 1}, {"error_type", "backend_failure"}});

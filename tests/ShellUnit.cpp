@@ -39,7 +39,35 @@ int main() {
         check(CommandCatalog::inSection({"list"}, ShellSection::Template) ==
                   Words({"vdi", "template"}),
               "template list");
+        check(CommandCatalog::normalize({"vm", "stpo"}, false) == Words({"vm", "stpo"}),
+              "interactive commands do not reinterpret typos as names");
+        for (const auto& words : std::vector<Words>{{"vm", "stpo"},
+                                                    {"vdi", "template", "strta", "1"},
+                                                    {"vm", "stop", "1", "--yse"},
+                                                    {"config", "set", "logging.levle", "debug"}})
+            check(CommandCatalog::validate(words, true).find("Candidates:") != std::string::npos,
+                  "contextual spelling hints");
+        check(CommandCatalog::validate({"vm", "stop", "1", "--yes"}, true).empty(), "power syntax");
+        check(!CommandCatalog::validate({"vm", "stop", "--yes"}, true).empty(),
+              "flag is not a target");
+        check(!CommandCatalog::validate({"vm", "stop", "1", "2"}, true).empty(),
+              "extra target rejected");
+        check(CommandCatalog::validate({"vm", "info", "stpo"}, true).empty(),
+              "literal name not corrected");
         CompletionCache cache;
+        check(CommandCatalog::complete({"stop", "1", ""}, ShellSection::Vm, cache).commandComplete,
+              "power readiness is syntactic");
+        check(CommandCatalog::complete({"version", ""}, ShellSection::Root, cache).commandComplete,
+              "complete command notice");
+        check(!CommandCatalog::complete({"stop", ""}, ShellSection::Vm, cache).commandComplete,
+              "required argument not complete");
+        check(CommandCatalog::complete({"do", "--debug", "ver"}, ShellSection::Vm, cache).values ==
+                  Words{"version"},
+              "root prefix completion inside section");
+        check(CommandCatalog::complete({"vm-inf"}, ShellSection::Root, cache).values ==
+                  Words{"vm-info"},
+              "alias completion preserves alias token");
+
         check(!CommandCatalog::complete({"stop", "D"}, ShellSection::Vm, cache).notice.empty(),
               "cold cache notice");
         std::vector<VmRecord> vms(3);

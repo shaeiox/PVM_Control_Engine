@@ -17,6 +17,7 @@ class CommandAliases {
 public:
     // Replaces a leading alias with its canonical tokens.
     // E.g. {"vm-status"} -> {"vm", "status"}; anything else is unchanged.
+    static std::vector<std::string> names();
     static std::vector<std::string> expand(const std::vector<std::string>& args);
 };
 
