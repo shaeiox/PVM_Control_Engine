@@ -127,3 +127,7 @@ limits 1/3/6, unchanged output and row numbering, parent span correctness,
 large stdout/stderr, authorization/process/optional failures, stopping queued
 work, reaping children on failure/SIGINT/SIGTERM, and exactly one power action after discovery completes.
 The benchmark is synthetic and must not be presented as a production speedup.
+
+Family requirements now live explicitly in `VdiQuery::desktopFamilies()`, not
+in a positional `i == 0` condition. For malformed-response boundaries, the
+required/optional table and offline regression coverage, see [reliability.md](reliability.md).

@@ -145,6 +145,19 @@ print('</response>')
                 self.assertNotIn('SECRET_RESPONSE', json.dumps(rows))
                 self.assertNotIn('TOKEN_MUST_NOT_LEAK', json.dumps(rows))
 
+    def test_vm_power_catalog_dispatch_and_confirmation(self):
+        for action in ['start', 'stop', 'pause', 'resume', 'reset', 'kill']:
+            p = self.run_cli('vm', action, '1', '--yes')
+            self.assertEqual(p.returncode, 0, (action, p.stderr))
+            requests = [r for r in self.records() if r['event'] == 'sbell.request.started']
+            self.assertEqual([r['operation'] for r in requests[-2:]], ['objects', action])
+            before = len(requests)
+            p = self.run_cli('vm', action, '1', input='n\n')
+            self.assertEqual(p.returncode, 1, (action, p.stderr))
+            requests = [r for r in self.records() if r['event'] == 'sbell.request.started']
+            self.assertEqual(len(requests), before + 1)
+            self.assertEqual(requests[-1]['operation'], 'objects')
+
     def test_optional_query_warns_without_failing_command(self):
         p = self.run_cli('--debug', 'vdis', mode='optional')
         self.assertEqual(p.returncode, 0, p.stderr)

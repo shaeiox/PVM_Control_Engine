@@ -4,7 +4,6 @@
 
 #include <cstdlib>
 #include <cerrno>
-#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -14,8 +13,6 @@
 #include <unistd.h>
 
 using namespace std;
-
-namespace fs = std::filesystem;
 
 namespace pvm {
 
@@ -58,38 +55,117 @@ std::string TokenStore::revision() {
         + ":" + to_string(info.st_ctim.tv_sec) + ":" + to_string(info.st_ctim.tv_nsec);
 }
 
-void TokenStore::save(const string& token) {
+namespace {
+struct Descriptor {
+    int fd;
+    explicit Descriptor(int value) : fd(value) {}
+    ~Descriptor() {
+        if (fd >= 0)
+            ::close(fd);
+    }
+    Descriptor(const Descriptor &) = delete;
+    Descriptor &operator=(const Descriptor &) = delete;
+};
+bool ownedDirectory(int fd, bool privateMode) {
+    struct stat info{};
+    if (fd < 0 || ::fstat(fd, &info) || !S_ISDIR(info.st_mode) || info.st_uid != ::geteuid())
+        return false;
+    return privateMode ? ::fchmod(fd, 0700) == 0 : (info.st_mode & 0022) == 0;
+}
+int syncFile(int fd) {
+    int result;
+    do {
+        result = ::fsync(fd);
+    } while (result && errno == EINTR);
+    return result;
+}
+// Keep cleanup descriptor-relative as well: changing a pathname cannot redirect
+// the write, rename, or cleanup to another directory.
+struct TemporaryToken {
+    int directory;
+    string name;
+    ~TemporaryToken() {
+        if (!name.empty())
+            ::unlinkat(directory, name.c_str(), 0);
+    }
+};
+} // namespace
+
+void TokenStore::save(const string &token) {
     LogSpan save("auth.token_save", LogLevel::Debug);
     const string path = tokenFilePath();
-    const fs::path dir = fs::path(path).parent_path();
+    string homePath = getenv("HOME");
+    while (homePath.size() > 1 && homePath.back() == '/')
+        homePath.pop_back();
+    const auto openFailure = [&]() { throw runtime_error(Error::tokenOpenFailed(path)); };
+    const auto writeFailure = [&]() { throw runtime_error(Error::tokenWriteFailed(path)); };
 
-    fs::create_directories(dir);
-    fs::permissions(dir, fs::perms::owner_all); // 0700
+    // HOME is the caller's configured trust anchor. Do not follow a final
+    // symlink at any of these three directory boundaries, or share a writable
+    // directory with another uid. root/manage each use their own HOME.
+    Descriptor home(::open(homePath.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+    if (!ownedDirectory(home.fd, false))
+        openFailure();
+    const bool madeConfig = ::mkdirat(home.fd, ".config", 0700) == 0;
+    if (!madeConfig && errno != EEXIST)
+        openFailure();
+    Descriptor config(
+        ::openat(home.fd, ".config", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+    if (!ownedDirectory(config.fd, false))
+        openFailure();
+    if (madeConfig && syncFile(home.fd))
+        openFailure();
+    const bool madePce = ::mkdirat(config.fd, "pce", 0700) == 0;
+    if (!madePce && errno != EEXIST)
+        openFailure();
+    Descriptor directory(
+        ::openat(config.fd, "pce", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+    if (!ownedDirectory(directory.fd, true))
+        openFailure();
+    if (madePce && syncFile(config.fd))
+        openFailure();
 
-    // Mode 0600 at creation time: the token is never readable by other
-    // users, not even for the moment between creating and chmod-ing it.
-    int fd = open(
-        path.c_str(),
-        O_WRONLY | O_CREAT | O_TRUNC,
-        S_IRUSR | S_IWUSR
-    );
-
-    if (fd == -1) {
-        throw runtime_error(Error::tokenOpenFailed(path));
+    TemporaryToken temporary{directory.fd, {}};
+    Descriptor file(-1);
+    // O_EXCL, not unpredictability, provides safety. Stale files after SIGKILL
+    // are never reused or followed. The directory is already private (0700).
+    for (unsigned attempt = 0; attempt < 128; ++attempt) {
+        string candidate = ".token-" + to_string(::getpid()) + "-" + to_string(attempt);
+        file.fd = ::openat(directory.fd, candidate.c_str(),
+                           O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+        if (file.fd >= 0) {
+            temporary.name = std::move(candidate);
+            break;
+        }
+        if (errno != EEXIST)
+            openFailure();
     }
-
-    // In case the file already existed with wider permissions.
-    fchmod(fd, S_IRUSR | S_IWUSR);
-
-    string content = token + "\n";
-
-    ssize_t written = write(fd, content.c_str(), content.size());
-
-    close(fd);
-
-    if (written != (ssize_t) content.size()) {
-        throw runtime_error(Error::tokenWriteFailed(path));
+    if (file.fd < 0)
+        openFailure();
+    if (::fchmod(file.fd, 0600))
+        writeFailure();
+    const string content = token + "\n";
+    size_t offset = 0;
+    while (offset < content.size()) {
+        ssize_t count = ::write(file.fd, content.data() + offset, content.size() - offset);
+        if (count < 0 && errno == EINTR)
+            continue;
+        if (count <= 0)
+            writeFailure();
+        offset += static_cast<size_t>(count);
     }
+    if (syncFile(file.fd))
+        writeFailure();
+    // Linux close must not be retried after EINTR (the fd has been released).
+    int fd = file.fd;
+    file.fd = -1;
+    if (::close(fd))
+        writeFailure();
+    if (::renameat(directory.fd, temporary.name.c_str(), directory.fd, "token"))
+        writeFailure();
+    temporary.name.clear(); // Commit point: readers now see the entire new token.
+    if (syncFile(directory.fd))
+        throw runtime_error(Error::tokenDurabilityFailed());
 }
 
-}
+} // namespace pvm

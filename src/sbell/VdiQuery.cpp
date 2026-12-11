@@ -4,6 +4,8 @@
 #include <pvm/core/Convert.hpp>
 #include <pvm/core/Format.hpp>
 #include <pvm/core/Xml.hpp>
+#include <pvm/core/Error.hpp>
+#include <pvm/sbell/InventoryXml.hpp>
 #include <pvm/sbell/Constants.hpp>
 
 #include <string>
@@ -13,17 +15,23 @@ using namespace std;
 
 namespace pvm {
 
-const vector<string>& VdiQuery::desktopTypes() {
-    // Desktop families, in listing order (see the VERIFY notes on the
-    // type strings in sbell/Constants.hpp — the single change point).
-    static const vector<string> types = {
-        sbell::kTypeDesktop,
-        sbell::kTypeDesktopLite,
-        sbell::kTypeDesktopApp,
-        sbell::kTypeDesktopClone,
-        sbell::kTypeDesktopLink,
+const vector<VdiQuery::FamilyQuery>& VdiQuery::desktopFamilies() {
+    // Preserve historical behavior, without coupling requirement to row order.
+    static const vector<FamilyQuery> families = {
+        {sbell::kTypeDesktop, true},
+        {sbell::kTypeDesktopLite, false},
+        {sbell::kTypeDesktopApp, false},
+        {sbell::kTypeDesktopClone, false},
+        {sbell::kTypeDesktopLink, false},
     };
-
+    return families;
+}
+const vector<string>& VdiQuery::desktopTypes() {
+    static const vector<string> types = [] {
+        vector<string> result;
+        for (const auto& family : desktopFamilies()) result.push_back(family.type);
+        return result;
+    }();
     return types;
 }
 
@@ -33,29 +41,43 @@ const string& VdiQuery::templateType() {
     return type;
 }
 
-namespace {
-VdiQuery::DesktopList mergeDesktops(const vector<string>& responses) {
-    VdiQuery::DesktopList result;
-    const auto& types = VdiQuery::desktopTypes();
-    for (size_t i = 0; i < types.size(); ++i) {
-        if (!SbellClient::isSuccess(responses[i])) {
-            if (i == 0) {
+VdiQuery::DesktopList VdiQuery::parseDesktopResponses(
+    const vector<FamilyQuery>& families, const vector<string>& responses) {
+    if (families.size() != responses.size())
+        throw InventoryParseError(Error::inventoryResponseCountMismatch());
+    DesktopList result;
+    for (size_t i = 0; i < families.size(); ++i) {
+        try {
+            auto parsed = parseDesktops(responses[i], families[i].type);
+            result.records.insert(result.records.end(), parsed.begin(), parsed.end());
+        } catch (const InventoryParseError&) {
+            throw; // Corruption is not an optional application-level failure.
+        } catch (const BackendFailure&) {
+            result.complete = false;
+            if (families[i].required) {
+                result.records.clear();
                 result.failureRaw = responses[i];
                 return result;
             }
-            Logger::instance().event(LogLevel::Warn, "inventory.family_skipped", {{"family_type", types[i]}});
-            continue;
+            Logger::instance().event(LogLevel::Warn, "inventory.family_skipped",
+                                     {{"family_type", families[i].type}});
         }
-        auto parsed = VdiQuery::parseDesktops(responses[i], types[i]);
-        result.records.insert(result.records.end(), parsed.begin(), parsed.end());
     }
-    for (size_t i = 0; i < result.records.size(); ++i) result.records[i].index = static_cast<int>(i + 1);
+    for (size_t i = 0; i < result.records.size(); ++i)
+        result.records[i].index = static_cast<int>(i + 1);
     return result;
 }
+namespace {
 VdiQuery::DesktopList parseTemplates(const string& xml) {
     VdiQuery::DesktopList result;
-    if (!SbellClient::isSuccess(xml)) result.failureRaw = xml;
-    else result.records = VdiQuery::parseDesktops(xml, VdiQuery::templateType());
+    try {
+        result.records = VdiQuery::parseDesktops(xml, VdiQuery::templateType());
+    } catch (const InventoryParseError&) {
+        throw;
+    } catch (const BackendFailure&) {
+        result.failureRaw = xml;
+        result.complete = false;
+    }
     return result;
 }
 }
@@ -66,9 +88,10 @@ string VdiQuery::fetch(SbellClient& client, const string& type) {
 
 VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
     LogSpan batch("inventory.desktop_families", LogLevel::Debug);
-    auto result = mergeDesktops(client.queryObjects(desktopTypes()));
+    auto result = parseDesktopResponses(desktopFamilies(), client.queryObjects(desktopTypes()));
     if (client.inventory() && result.failureRaw.empty()) client.inventory()->replaceDesktops(result.records);
-    batch.finish(result.failureRaw.empty() ? "success" : "failed", {{"record_count", result.records.size()}});
+    batch.finish(!result.failureRaw.empty() ? "failed" : result.complete ? "success" : "partial_failure",
+                 {{"record_count", result.records.size()}});
     return result;
 }
 
@@ -77,12 +100,15 @@ VdiQuery::Inventory VdiQuery::fetchInventory(SbellClient& client) {
     auto types = desktopTypes();
     types.push_back(templateType());
     auto responses = client.queryObjects(types);
-    Inventory result{mergeDesktops(responses), parseTemplates(responses.back())};
+    auto templateResponse = std::move(responses.back());
+    responses.pop_back();
+    Inventory result{parseDesktopResponses(desktopFamilies(), responses),
+                     parseTemplates(templateResponse)};
     if (client.inventory()) {
         if (result.desktops.failureRaw.empty()) client.inventory()->replaceDesktops(result.desktops.records);
         if (result.templates.failureRaw.empty()) client.inventory()->replaceTemplates(result.templates.records);
     }
-    inventory.finish(result.desktops.failureRaw.empty() && result.templates.failureRaw.empty()
+    inventory.finish(result.desktops.complete && result.templates.complete
         ? "success" : "partial_failure");
     return result;
 }
@@ -95,29 +121,24 @@ VdiQuery::DesktopList VdiQuery::fetchTemplates(SbellClient& client) {
 
 vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml, const string& familyType) {
     LogSpan parse("inventory.parse", LogLevel::Debug, {{"family", "Desktop"}, {"family_type", familyType}, {"response_bytes", xml.size()}});
+    auto response = InventoryXml::read(xml, "pvm_desktop_obj");
+    if (!response.success) throw BackendFailure(xml);
     vector<DesktopRecord> result;
 
     int index = 0;
 
     for (
         const string& block :
-        Xml::blocks(xml, "<pvm_desktop_obj>", "</pvm_desktop_obj>")
+        response.objects
     ) {
         DesktopRecord d;
 
         d.index = ++index;
         d.raw = block;
 
-        // Top-level identity. The object's own <name> follows </uuid>;
-        // nested <name>-like tags of xobj_clist connections use different
-        // tag names (<cname>, <oside_name>), so they cannot interfere.
-        d.uuid = Xml::text(block, "uuid");
-
-        size_t afterUuid = Xml::after(block, "uuid");
-
-        d.name = afterUuid == string::npos
-            ? Xml::text(block, "name")
-            : Xml::text(block, "name", afterUuid);
+        const auto identity = InventoryXml::identity(block);
+        d.uuid = identity.uuid;
+        d.name = identity.name;
 
         // The object <type> follows <name>. Taking the first <type> in
         // the block would hit the xobj_clist connections ("weak").

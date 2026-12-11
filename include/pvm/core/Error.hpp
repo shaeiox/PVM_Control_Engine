@@ -23,6 +23,7 @@ const char* actionCancelled() noexcept;
 const char* notLoggedIn() noexcept;
 const char* sessionExpired() noexcept;
 const char* homeNotSet() noexcept;
+const char* tokenDurabilityFailed() noexcept;
 const char* cannotRemoveToken() noexcept;
 const char* passwordReadFailed() noexcept;
 const char* invalidLoginResponse() noexcept;
@@ -67,6 +68,10 @@ const char* vdiTemplatePowerUsage() noexcept;
 const char* loggingUsage() noexcept;
 
 // Inventory and target resolution
+const char* invalidInventoryXml() noexcept;
+const char* invalidInventoryIdentity() noexcept;
+const char* unexpectedInventoryObject() noexcept;
+const char* inventoryResponseCountMismatch() noexcept;
 const char* noVirtualMachines() noexcept;
 const char* noVirtualDesktops() noexcept;
 const char* noDesktopTemplates() noexcept;
@@ -174,6 +179,10 @@ class ActionCancelled : public std::runtime_error {
 class BackendFailure : public std::runtime_error {
   public:
     explicit BackendFailure(const std::string& message);
+};
+class InventoryParseError : public BackendFailure {
+  public:
+    explicit InventoryParseError(const std::string& message);
 };
 class TokenUnavailable : public std::runtime_error {
   public:
