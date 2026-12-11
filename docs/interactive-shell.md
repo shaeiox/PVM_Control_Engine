@@ -67,11 +67,12 @@ pce> quit
 - `history clear`: clear in-memory command history.
 
 The existing `vdi template` expression still lists templates; it does not silently
-change into navigation. Existing one-shot aliases and bare-identifier shortcuts
-remain available. `vm <name>` is still a detail lookup, not a guessed command.
-Inside a section, use explicit verbs (`info <name>`); partial/unknown verbs are
-never reinterpreted as names. Root shorthand and section verbs therefore remain
-unambiguous in their respective contexts.
+change into navigation. Interactive object lookups require an explicit verb:
+`vm info <name>`, `vdi status <name>`, or `vdi template info <name>` at root,
+and `info <name>` inside a section. This prevents `vm stpo` from being mistaken
+for a machine named `stpo`. The one-shot CLI retains its legacy bare-identifier
+shortcuts (`pce vm <name>`) for compatibility. Explicit aliases such as
+`vm-info` and `vm-status` remain supported and participate in root completion.
 
 ## Help, incomplete input and spelling suggestions
 
@@ -97,9 +98,20 @@ existing target resolver, not silently changed to another VM.
 ## Tab completion and inventory snapshots
 
 Tab completes the token at the **end of the line**; use End/Ctrl-E before Tab
-if editing in the middle. A unique candidate is proposed; multiple candidates
-are displayed and their common prefix may be proposed. Tab itself never runs
-a command. Quotes and escapes are inserted for names containing spaces, quotes
+if editing in the middle. A unique candidate is committed immediately to the
+edit buffer (not a preview that cycles back to the original text). With multiple
+candidates only their common prefix is committed. The next Tab uses that new
+buffer and advances to the next argument. Repeated Tab on unchanged input does
+not print the same menu repeatedly; editing the text/cursor resets that suppression.
+Tab itself never runs a command.
+
+For a syntactically complete command the shell displays
+`Command complete. Press Enter to execute.` This is **not** a server-side check
+of the target or permission. Optional flags can still be displayed, but Tab on
+`stop 1 ` never implicitly appends `--yes`; type a flag prefix explicitly to
+complete it. Invalid keywords/options and known configuration keys/enum values
+receive context-specific, ranked spelling suggestions, including adjacent-letter
+transpositions. Target names are never fuzzy-corrected. Quotes and escapes are inserted for names containing spaces, quotes
 or backslashes. History and normal UTF-8 cursor editing are handled by the editor.
 
 Tab uses only the command catalog and already-loaded local names. It never calls
@@ -152,10 +164,50 @@ between successive inventories. Power actions are not parallelized or retried.
   confirmation responses and failed commands are not added by the shell.
 - Login attempts/logout and authentication failures invalidate suggestions.
   Login/logout also clear history. Token file metadata is checked at prompt
-  boundaries; an external token replacement invalidates suggestions/history at
-  the next boundary. There is deliberately no file watcher or check on each Tab.
+  boundaries; an external token replacement invalidates suggestions/history and
+  revalidates the session at the next boundary. There is deliberately no file
+  watcher or check on each Tab.
 - Every backend command loads the current token from disk. The suggestion cache
   neither stores tokens nor supplies credentials for execution.
+
+### Automatic authentication
+
+At shell startup a present, non-empty token is validated with one read-only
+`sbell user whoami` request, without printing its XML. No inventory is fetched.
+A missing/empty/unloadable token, or an explicit Unauthorized response, enters:
+
+```text
+Login required. Ctrl-C or Ctrl-D cancels and exits the shell.
+Username: operator
+Password:
+Login successful
+pce>
+```
+
+Password echo is disabled. Credentials and automatic login entries are not
+added to command history or log payloads. Failed login attempts allow a new
+manual attempt; there is no timed or background retry loop. Login must save the
+new token successfully before the shell resumes. If the token path cannot be
+cleared/written (for example, a permissions problem), repair that local error;
+the shell must not proceed with a stale token.
+
+An Unauthorized response during a command immediately invalidates the local
+session, clears history and completion, resets navigation to root and enters
+the same login flow. `logout` also returns to that flow. **The failed command is
+never replayed after login**, even if it was a power action. A mutation already
+sent to the server may have an unknown outcome; verify state before trying again.
+External token changes are checked at prompt boundaries; if the file disappears
+while a backend command is being submitted, the token-load failure also enters
+login. Expiry on the server while the shell is idle is detected on the next
+backend response, not by polling or Tab.
+
+Network/process failures or an unsuccessful response without an explicit auth
+rejection are not proof of an invalid token. Startup/revalidation failure of that
+kind exits with a diagnostic and retains the token, allowing a later manual
+retry. Ordinary backend failures during an established session return to the
+prompt without forcing logout. These changes are interactive-only: one-shot
+commands still report authentication errors and exit, without prompting for a
+username automatically.
 
 The existing sbell interface passes authentication parameters/token through its
 process arguments; this shell does not change that protocol. Avoid exposing
@@ -167,11 +219,14 @@ not a claim of secret-memory erasure or a replacement for host security.
 - Up/Down: history; Left/Right/Home/End and common Ctrl editing keys.
 - Ctrl-C at a prompt: discard the line, keep the shell.
 - Ctrl-C at password/confirmation: cancel the prompt and restore terminal echo.
+  At an automatic login prompt, Ctrl-C or empty Ctrl-D exits the shell rather
+  than providing an unauthenticated command prompt.
 - Ctrl-C during sbell: cancel/reap active query children, report the result and
-  return to the prompt. A remote power request already sent may still have taken
-  effect; the final state can be unknown.
+  return to the prompt (during initial validation/login it exits instead). A
+  remote power request already sent may still have taken effect; the final
+  state can be unknown.
 - Ctrl-D on an empty edit line: exit the shell. Ordinary command failures and
-  expired sessions do not terminate the shell.
+  expired sessions enter automatic login rather than terminating the shell.
 - SIGTERM/SIGHUP: restore terminal state and exit; backend child cleanup handles
   these signals as well. SIGKILL cannot be handled by any cleanup mechanism.
 - Terminal resize is handled on SIGWINCH; no periodic resize polling.

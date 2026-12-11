@@ -18,6 +18,12 @@ const vector<Alias> kAliases = {
 
 }
 
+vector<string> CommandAliases::names() {
+    vector<string> result;
+    for (const auto& alias : kAliases) result.push_back(alias.from.front());
+    return result;
+}
+
 vector<string> CommandAliases::expand(const vector<string>& args) {
     if (args.empty()) {
         return args;

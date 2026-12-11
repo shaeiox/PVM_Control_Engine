@@ -24,10 +24,13 @@ mode=Path(os.environ['MODE']).read_text()
 with open(os.environ['TRACE'],'a') as f:
     f.write(json.dumps({'module':sys.argv[1], 'operation':sys.argv[2]})+'\n')
 if sys.argv[2]=='login':
+    if mode=='badlogin':
+        print('<response><status>error</status></response>')
+        sys.exit(0)
     print('<response><status>success</status><description>NEW_TOKEN_SECRET</description></response>')
     sys.exit(0)
 if mode=='slow': time.sleep(4)
-if mode=='expired':
+if mode=='expired' or (mode=='expired_action' and sys.argv[1]=='vm'):
     print('<status>error</status><what>UnAuthorized</what>')
     sys.exit(0)
 if mode=='error':
@@ -47,7 +50,7 @@ print('</response>')
 ENABLE=b'\x1b[?2004h'
 
 class Terminal:
-    def __init__(self,args,env,columns=100):
+    def __init__(self,args,env,columns=100,wait_prompt=True):
         self.pid,self.fd=pty.fork()
         if self.pid==0:
             fcntl.ioctl(0,termios.TIOCSWINSZ,struct.pack('HHHH',24,columns,0,0))
@@ -55,7 +58,7 @@ class Terminal:
         self.buffer=b''
         self.all=b''
         self.status=None
-        self.prompt()
+        if wait_prompt: self.prompt()
     def send(self,s): os.write(self.fd,s.encode() if isinstance(s,str) else s)
     def expect(self,needle,timeout=5):
         if isinstance(needle,str): needle=needle.encode()
@@ -78,7 +81,12 @@ class Terminal:
         self.send(line+'\r')
         return self.prompt(prompt)
     def finish(self):
-        _,status=os.waitpid(self.pid,0)
+        deadline=time.monotonic()+5
+        while True:
+            pid,status=os.waitpid(self.pid,os.WNOHANG)
+            if pid: break
+            if time.monotonic()>deadline: raise AssertionError('Shell did not exit')
+            time.sleep(.01)
         self.status=os.waitstatus_to_exitcode(status)
         return self.status
     def close(self):
@@ -107,8 +115,18 @@ class ShellTests(unittest.TestCase):
     def start(self,implicit=False):
         self.t=Terminal([DRIVER,str(self.config),'pce']+([] if implicit else ['shell']),self.env)
         return self.t
-    def calls(self):
+    def all_calls(self):
         return [json.loads(x) for x in self.trace.read_text().splitlines()] if self.trace.exists() else []
+    def calls(self):
+        # Inventory/action assertions exclude the single startup identity check.
+        return [c for c in self.all_calls() if c['operation']!='whoami']
+    def start_login(self):
+        self.t=Terminal([DRIVER,str(self.config),'pce','shell'],self.env,wait_prompt=False)
+        self.t.expect('Username: ')
+        return self.t
+    def authenticate(self,t):
+        t.send('operator\n'); t.expect('Password: '); t.send('PASSWORD_SECRET\n')
+        return t.prompt()
     def records(self):
         return [json.loads(x) for x in (self.root/'logs/pce.log').read_text().splitlines()]
     def test_non_tty_and_existing_cli(self):
@@ -187,7 +205,10 @@ class ShellTests(unittest.TestCase):
         self.assertNotIn('PASSWORD_SECRET',json.dumps(self.records()))
         self.assertNotIn('NEW_TOKEN_SECRET',json.dumps(self.records()))
         t.command('list','pce(vm)> ')
-        self.mode.write_text('expired'); t.command('list','pce(vm)> ')
+        self.mode.write_text('expired'); t.send('list\r'); t.expect('Username: ')
+        self.assertFalse(self.token.exists())
+        self.mode.write_text('ok'); self.authenticate(t)
+        t.command('enter vm','pce(vm)> ')
         t.send('info Data\t'); t.expect('Names are not loaded'); t.send('\x03'); t.prompt('pce(vm)> ')
     def test_refresh_and_empty_inventory_replace(self):
         t=self.start(); t.command('enter vm','pce(vm)> ')
@@ -201,7 +222,7 @@ class ShellTests(unittest.TestCase):
         rows=self.records()
         self.assertEqual(len({x['session_id'] for x in rows}),1)
         ends=[x for x in rows if x['event']=='command.finished']
-        self.assertEqual(len({x['run_id'] for x in ends}),2)
+        self.assertEqual(len({x['run_id'] for x in ends}),3) # startup validation + two commands
         self.config.write_text(f'logging.enabled=false\nlogging.directory={self.root / "logs"}\n')
         before=(self.root/'logs/pce.log').read_bytes()
         t.command('version')
@@ -259,7 +280,7 @@ class ShellTests(unittest.TestCase):
 
     def test_embedded_nul_in_paste_rejected(self):
         t=self.start()
-        t.send(b'\x1b[200~vms\x00ignored\x1b[201~\r')
+        t.send(b'\x1b[200~vms\x00ignored\x1b[201~\t\r')
         self.assertIn('Control characters',t.prompt())
         self.assertEqual(self.calls(),[])
 
@@ -290,6 +311,165 @@ class ShellTests(unittest.TestCase):
         attrs=termios.tcgetattr(t.fd)
         self.assertTrue(attrs[3]&termios.ICANON)
         self.assertTrue(attrs[3]&termios.ECHO)
+
+    def test_startup_missing_token_prompts_and_keeps_password_private(self):
+        self.token.unlink()
+        t=self.start_login()
+        self.assertEqual(self.all_calls(),[])
+        self.authenticate(t)
+        self.assertTrue(self.token.exists())
+        self.assertEqual([c['operation'] for c in self.all_calls()],['login'])
+        self.assertNotIn(b'PASSWORD_SECRET',t.all)
+        self.assertNotIn('PASSWORD_SECRET',json.dumps(self.records()))
+        t.send('\x1b[A\r')
+        t.prompt() # login was not placed in command history
+        self.assertEqual(len(self.calls()),1)
+
+    def test_startup_empty_token_and_login_retry(self):
+        self.token.write_text('   \n')
+        self.mode.write_text('badlogin')
+        t=self.start_login()
+        t.send('operator\n'); t.expect('Password: '); t.send('bad\n')
+        t.expect('Username: ')
+        self.assertFalse(self.token.exists())
+        self.mode.write_text('ok'); self.authenticate(t)
+        self.assertEqual([c['operation'] for c in self.all_calls()],['login','login'])
+
+    def test_startup_invalid_token_and_valid_token_probe(self):
+        self.mode.write_text('expired')
+        t=self.start_login()
+        self.assertEqual([c['operation'] for c in self.all_calls()],['whoami'])
+        self.assertFalse(self.token.exists())
+        self.mode.write_text('ok'); self.authenticate(t)
+        count=len(self.all_calls())
+        t.command('version'); t.command('enter vm','pce(vm)> ')
+        self.assertEqual(len(self.all_calls()),count)
+
+    def test_validation_backend_failure_retains_token(self):
+        self.mode.write_text('error')
+        self.t=Terminal([DRIVER,str(self.config),'pce','shell'],self.env,wait_prompt=False)
+        self.t.expect('token retained')
+        self.assertEqual(self.t.finish(),1)
+        self.assertEqual(self.token.read_text(),'TOKEN_SECRET')
+        self.assertEqual([c['operation'] for c in self.all_calls()],['whoami'])
+
+    def test_expiry_does_not_replay_power_and_clears_history(self):
+        t=self.start(); t.command('enter vm','pce(vm)> '); t.command('list','pce(vm)> ')
+        self.mode.write_text('expired'); t.send('stop 1 --yes\r')
+        t.expect('Username: ')
+        before=len(self.calls())
+        self.mode.write_text('ok'); self.authenticate(t)
+        self.assertEqual(len(self.calls()),before+1) # login only, no replay
+        self.assertFalse(any(c['module']=='vm' for c in self.calls()))
+        t.send('\x1b[A\r'); t.prompt()
+        self.assertEqual(len(self.calls()),before+1)
+        self.assertIn('not loaded',t.command('cache status'))
+
+    def test_deleted_token_and_explicit_logout_prompt_again(self):
+        t=self.start(); self.token.unlink()
+        t.send('vms\r'); t.expect('Username: '); self.authenticate(t)
+        self.assertFalse(any(c['operation']=='objects' for c in self.calls()))
+        t.send('logout\r'); t.expect('Username: ')
+        t.send('\x04'); self.assertEqual(t.finish(),0)
+
+    def test_automatic_password_cancel_and_signals_restore_terminal(self):
+        self.token.unlink(); t=self.start_login()
+        t.send('operator\n'); t.expect('Password: ')
+        t.send('SECRET'); t.send('\x03')
+        self.assertEqual(t.finish(),0)
+        self.assertTrue(termios.tcgetattr(t.fd)[3]&termios.ECHO)
+        self.assertEqual(self.calls(),[])
+
+    def test_repeated_tab_commits_and_advances_without_reverting(self):
+        t=self.start()
+        t.send('enter v\t'); t.expect('  vm')
+        t.send('m\t\t\t\r'); t.prompt('pce(vm)> ')
+        t.send('ref\t\t\t\r')
+        out=t.prompt('pce(vm)> ')
+        self.assertIn('Command complete. Press Enter to execute.',out)
+        self.assertIn('refreshed',out)
+        count=len(self.all_calls())
+        t.send('info Data\t\t\t')
+        t.expect('Command complete. Press Enter to execute.')
+        self.assertEqual(len(self.all_calls()),count)
+        t.send('\r'); self.assertIn('VM #1',t.prompt('pce(vm)> '))
+
+    def test_repeated_ambiguous_tab_does_not_duplicate_menu(self):
+        t=self.start(); t.command('enter vm','pce(vm)> ')
+        start=len(t.all)
+        t.send('st'+('\t'*10)+'\x03'); t.prompt('pce(vm)> ')
+        output=t.all[start:]
+        for value in [b'  start',b'  status',b'  stop']:
+            self.assertEqual(output.count(value),1,output)
+        self.assertEqual(len(self.all_calls()),1) # startup only
+
+    def test_ready_power_never_inserts_yes_implicitly(self):
+        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t.send('stop 1 '+('\t'*5)+'\r'); out=t.expect('[y/N] ')
+        self.assertEqual(out.count('Command complete. Press Enter to execute.'),1)
+        t.send('n\n'); t.prompt('pce(vm)> ')
+        self.assertFalse(any(c['module']=='vm' for c in self.calls()))
+
+    def test_typos_across_levels_options_aliases_and_config(self):
+        t=self.start()
+        for line,hint in [('vm stpo','stop'),('vdi template strta 1','start'),
+                          ('vm stop 1 --yse','--yes'),('--debgu version','--debug'),
+                          ('config set logging.levle debug','logging.level'),
+                          ('config set logging.level debgu','debug'),('vm-stauts','vm-status')]:
+            out=t.command(line)
+            self.assertIn('Candidates:',out)
+            self.assertIn(hint,out)
+        t.command('enter vm','pce(vm)> ')
+        self.assertIn('enter',t.command('entet vdi','pce(vm)> '))
+        self.assertEqual(len(self.all_calls()),1)
+
+    def test_expiry_at_mutation_never_replays_action(self):
+        t=self.start(); self.mode.write_text('expired_action')
+        t.send('vm stop 1 --yes\r'); t.expect('Username: ')
+        actions=[c for c in self.calls() if c['module']=='vm']
+        self.assertEqual(len(actions),1)
+        self.mode.write_text('ok'); self.authenticate(t)
+        self.assertEqual([c for c in self.calls() if c['module']=='vm'],actions)
+
+    def test_backend_command_failure_does_not_logout(self):
+        t=self.start(); self.mode.write_text('error')
+        self.assertIn('Error:',t.command('vms'))
+        self.assertEqual(self.token.read_text(),'TOKEN_SECRET')
+        self.assertFalse(any(c['operation']=='login' for c in self.calls()))
+
+    def test_external_invalid_token_rechecked_at_boundary(self):
+        t=self.start(); self.token.write_text('REPLACED_TOKEN'); self.mode.write_text('expired')
+        t.send('version\r'); t.expect('Username: ')
+        self.assertEqual([c['operation'] for c in self.all_calls()],['whoami','whoami'])
+        self.mode.write_text('ok'); self.authenticate(t)
+
+    def test_automatic_username_hangup_restores_terminal(self):
+        self.token.unlink(); t=self.start_login()
+        os.kill(t.pid,signal.SIGHUP)
+        self.assertEqual(t.finish(),129)
+        attrs=termios.tcgetattr(t.fd)
+        self.assertTrue(attrs[3]&termios.ECHO)
+        self.assertTrue(attrs[3]&termios.ICANON)
+
+    def test_common_prefix_menu_is_not_repeated_and_edit_resets_it(self):
+        t=self.start(); t.command('enter vm','pce(vm)> ')
+        start=len(t.all)
+        t.send('s'+('\t'*10)+'\x03'); t.prompt('pce(vm)> ')
+        self.assertEqual(t.all[start:].count(b'  start'),1)
+        t.send('st\t'); t.expect('  start')
+        t.send('\x7ft\t'); t.expect('  start') # editing enables a new menu
+        t.send('\x03'); t.prompt('pce(vm)> ')
+
+    def test_do_prefix_flags_and_alias_completion(self):
+        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t.send('do --debug ver\t\t\r')
+        self.assertIn('pce 1.0.0',t.prompt('pce(vm)> '))
+        t.command('end')
+        t.send('vm-inf\t1\r'); self.assertIn('VM #1',t.prompt())
+        t.send('do --debug logout\r'); t.expect('Username: ')
+        self.authenticate(t)
+        t.send('\x1b[A\r'); t.prompt()
+        self.assertEqual(sum(c['operation']=='login' for c in self.calls()),1)
 
     def test_sigterm_restores_terminal(self):
         t=self.start()

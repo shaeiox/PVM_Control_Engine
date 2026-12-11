@@ -15,6 +15,9 @@ provided upstream. Local changes are intentionally small:
   continuation bytes before decoding (do not read beyond a truncated string);
 - use ioctl/80-column fallback instead of blocking terminal cursor queries or
   unvalidated test environment width overrides;
-- keep completion acceptance bounded to the caller's fixed buffer.
+- keep completion acceptance bounded to the caller's fixed buffer;
+- commit the adapter's single completion/common-prefix replacement immediately
+  on Tab instead of cycling through preview/original text. The adapter owns
+  candidate display and repeated-menu suppression.
 
 Review and retain these patches and the PTY tests when updating the pin.

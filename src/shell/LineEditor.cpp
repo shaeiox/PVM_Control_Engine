@@ -23,12 +23,20 @@ void signalHandler(int number) {
 }
 const LineEditor::Completer* activeCompleter = nullptr;
 linenoiseState* activeEditor = nullptr;
-void completion(const char* input, linenoiseCompletions* output) {
+// Suppress repeated menus only while input and cursor are unchanged. Cleared
+// on each edit key/read, not a process-wide history of previously seen inputs.
+std::string lastCompletionDisplay;
+bool completionInvoked = false;
+void completion(const char*, linenoiseCompletions* output) {
     // C callback boundary: no C++ exception may unwind through the editor.
     try {
-        if (!activeCompleter || !activeEditor || activeEditor->pos != activeEditor->len)
+        if (!activeCompleter || !activeEditor || activeEditor->pos != activeEditor->len ||
+            activeEditor->overflowed)
             return;
-        std::string line(input);
+        completionInvoked = true;
+        // Preserve embedded NUL/control bytes for parser rejection. A C-string
+        // prefix must never turn a malformed paste into an executable command.
+        std::string line(activeEditor->buf, activeEditor->len);
         auto parsed = InputParser::parse(line, true);
         if (!parsed.error.empty())
             return;
@@ -39,9 +47,9 @@ void completion(const char* input, linenoiseCompletions* output) {
         auto result = (*activeCompleter)(parsed.words);
         auto prefix = parsed.words.back();
         std::string replacement;
-        if (result.values.size() == 1)
+        if (result.values.size() == 1 && !(result.commandComplete && prefix.empty()))
             replacement = result.values[0];
-        else if (!result.values.empty()) {
+        else if (result.values.size() > 1) {
             replacement = result.values.front();
             for (const auto& value : result.values) {
                 std::size_t n = 0;
@@ -55,15 +63,25 @@ void completion(const char* input, linenoiseCompletions* output) {
             if (replacement.size() <= prefix.size())
                 replacement.clear();
         }
+        std::string displayInput = line;
         if (!replacement.empty()) {
             std::string completed =
                 line.substr(0, parsed.starts.back()) + InputParser::quote(replacement);
             if (result.values.size() == 1)
                 completed += ' ';
-            if (completed.size() <= InputParser::maxLineBytes)
+            if (completed.size() <= InputParser::maxLineBytes) {
                 linenoiseAddCompletion(output, completed.c_str());
+                displayInput = completed;
+            }
         }
-        if ((result.values.size() > 1 || !result.notice.empty()) && !activeEditor->in_completion) {
+        std::string display = result.notice;
+        if (result.values.size() > 1 || !result.notice.empty()) {
+            for (const auto& value : result.values)
+                display += "\n  " + InputParser::quote(value);
+        }
+        const auto displayKey = displayInput + "\n" + display;
+        if (!display.empty() && displayKey != lastCompletionDisplay) {
+            lastCompletionDisplay = displayKey;
             linenoiseHide(activeEditor);
             if (!result.notice.empty())
                 std::cout << result.notice << "\r\n";
@@ -156,6 +174,7 @@ ReadLine LineEditor::read(const std::string& prompt, const Completer& completer)
         activeEditor = nullptr;
         throw std::runtime_error("Cannot start terminal editor");
     }
+    lastCompletionDisplay.clear();
     ReadLine result{ReadState::End, "", 0};
     EditGuard guard{state};
     while (true) {
@@ -182,7 +201,13 @@ ReadLine LineEditor::read(const std::string& prompt, const Completer& completer)
         if (fd.revents & POLLNVAL)
             break;
         errno = 0;
+        const std::string before(state.buf, state.len);
+        const auto position = state.pos;
+        completionInvoked = false;
         char* line = linenoiseEditFeed(&state);
+        if (!completionInvoked &&
+            (before != std::string(state.buf, state.len) || position != state.pos))
+            lastCompletionDisplay.clear();
         if (line == linenoiseEditMore)
             continue;
         if (line) {
