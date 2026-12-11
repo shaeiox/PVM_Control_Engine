@@ -12,7 +12,9 @@ int HelpCommand::run() {
     cout << "pvm_control_engine - command line interface for sbell\n"
          << "\n"
          << "Usage:\n"
-         << "  pce <command> [arguments]\n"
+         << "  pce                       Interactive shell (TTY only)\n"
+         << "  pce shell                 Explicit interactive shell\n"
+         << "  pce <command> [arguments]  One-shot/script mode\n"
          << "\n";
 
     ListCommandsCommand().printCommands();

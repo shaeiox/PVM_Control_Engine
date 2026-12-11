@@ -21,7 +21,7 @@ string VMStatusCommand::execute() {
         throw BackendFailure(xml);
     }
 
-    return format(ObjectsQuery::parseVms(xml));
+    return format(ObjectsQuery::parseVms(xml, client.inventory()));
 }
 
 string VMStatusCommand::format(const vector<VmRecord>& vms) {

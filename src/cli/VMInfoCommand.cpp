@@ -34,7 +34,7 @@ string VMInfoCommand::execute() {
         throw BackendFailure(xml);
     }
 
-    vector<VmRecord> vms = ObjectsQuery::parseVms(xml);
+    vector<VmRecord> vms = ObjectsQuery::parseVms(xml, client.inventory());
 
     // Throws with a helpful message when the identifier does not
     // resolve — or when it is missing entirely (usage hint).

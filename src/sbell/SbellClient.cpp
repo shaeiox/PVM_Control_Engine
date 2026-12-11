@@ -24,8 +24,8 @@ bool isUnauthorized(const string& output) {
 
 }
 
-SbellClient::SbellClient(const string& token, size_t concurrency)
-    : token(token), queryConcurrency(concurrency) {
+SbellClient::SbellClient(const string& token, size_t concurrency, InventorySink* inventory, PromptReader* prompts)
+    : token(token), queryConcurrency(concurrency), inventory_(inventory), prompts_(prompts) {
     if (this->token.empty()) throw runtime_error("Token is empty");
     if (concurrency < 1 || concurrency > 6)
         throw runtime_error("Query concurrency must be between 1 and 6");

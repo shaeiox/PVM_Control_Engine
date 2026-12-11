@@ -1,0 +1,2 @@
+# Bash scripts must retain Linux line endings in all checkouts.
+*.sh text eol=lf

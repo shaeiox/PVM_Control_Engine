@@ -111,7 +111,15 @@ void Logger::warning() noexcept {
         (void)::write(STDERR_FILENO, message, sizeof(message) - 1);
     }
 }
-void Logger::initialize(const LogConfig& config) noexcept {
+std::string Logger::makeId() {
+    unsigned char random[16];
+    if (::getrandom(random, sizeof(random), GRND_NONBLOCK) != sizeof(random))
+        return std::to_string(::getpid()) + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    std::ostringstream id;
+    for (auto c : random) id << std::hex << std::setfill('0') << std::setw(2) << int(c);
+    return id.str();
+}
+void Logger::initialize(const LogConfig& config, const std::string& sessionId) noexcept {
     close();
     warned_ = false;
     pruned_ = false;
@@ -120,11 +128,8 @@ void Logger::initialize(const LogConfig& config) noexcept {
         config_ = config;
         config_.validate();
         if (!config_.enabled) return;
-        unsigned char random[16];
-        if (::getrandom(random, sizeof(random), GRND_NONBLOCK) != sizeof(random)) ioError();
-        std::ostringstream id;
-        for (auto c : random) id << std::hex << std::setfill('0') << std::setw(2) << int(c);
-        runId_ = id.str();
+        runId_ = makeId();
+        sessionId_ = sessionId;
         directory_ = openLogDirectory(config_.directory);
         struct stat s{};
         if (::fstat(directory_, &s) || (s.st_mode & 0007)
@@ -147,6 +152,7 @@ void Logger::event(LogLevel level, const std::string& eventName,
             + ",\"euid\":" + std::to_string(::geteuid())
             + ",\"span_id\":" + std::to_string(span ? span : currentSpan)
             + ",\"parent_span_id\":" + std::to_string(parent);
+        if (!sessionId_.empty()) out += ",\"session_id\":" + json(sessionId_);
         bool truncated = false;
         for (const auto& field : fields) {
             std::string next = ',' + json(field.first, 64) + ':' + valueJson(field.second);

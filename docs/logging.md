@@ -252,3 +252,12 @@ sandbox had medians **1.753 ms disabled / 1.882 ms INFO / 1.883 ms DEBUG**. Thes
 are small-command observations, not a guarantee for your server or real VM
 workloads. DEBUG on `version` does not exercise parser instrumentation. Measure
 representative inventories and real sbell workloads on the target host as well.
+
+
+## Interactive shell
+
+See `interactive-shell.md`. Shell commands use the same engine and safety rules.
+A `session_id` groups the session; every command gets a new `run_id`. Prompt idle
+time is not included in command durations. Shared settings are reloaded at the
+next command boundary, so enable/disable/path changes do not require exiting
+the shell. Keystrokes, completion attempts and raw input are never event payloads.

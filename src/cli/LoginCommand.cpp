@@ -12,7 +12,7 @@ using namespace std;
 
 namespace pvm {
 
-int LoginCommand::run(const vector<string>& args) {
+int LoginCommand::run(const vector<string>& args, PromptReader* prompts) {
     if (args.size() != 2) {
         cerr << "Usage: pce login <username>" << endl;
 
@@ -21,13 +21,15 @@ int LoginCommand::run(const vector<string>& args) {
 
     // Hidden input: the password never shows up on argv,
     // in the shell history or in 'ps'.
-    char* passwordInput = getpass("Password: ");
-
-    if (passwordInput == nullptr) {
-        throw runtime_error("Failed to read password");
+    string password;
+    if (prompts) password = prompts->readPrompt("Password: ", true);
+    else {
+        char* input = getpass("Password: ");
+        if (!input) throw runtime_error("Failed to read password");
+        password = input;
+        // getpass uses a static buffer; clear its previous contents promptly.
+        for (char* p = input; *p; ++p) *p = '\0';
     }
-
-    string password = passwordInput;
 
     // Login
     Login login;

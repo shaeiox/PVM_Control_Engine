@@ -29,7 +29,7 @@ string VMActionCommand::execute() {
     PowerFamily own{"VM", "vms", "No virtual machines found.", {}};
 
     if (ok) {
-        for (const VmRecord& vm : ObjectsQuery::parseVms(xml)) {
+        for (const VmRecord& vm : ObjectsQuery::parseVms(xml, client.inventory())) {
             own.items.push_back({vm.index, vm.name, vm.uuid});
         }
     }

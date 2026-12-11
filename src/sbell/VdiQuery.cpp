@@ -67,6 +67,7 @@ string VdiQuery::fetch(SbellClient& client, const string& type) {
 VdiQuery::DesktopList VdiQuery::fetchAllDesktops(SbellClient& client) {
     LogSpan batch("inventory.desktop_families", LogLevel::Debug);
     auto result = mergeDesktops(client.queryObjects(desktopTypes()));
+    if (client.inventory() && result.failureRaw.empty()) client.inventory()->replaceDesktops(result.records);
     batch.finish(result.failureRaw.empty() ? "success" : "failed", {{"record_count", result.records.size()}});
     return result;
 }
@@ -77,13 +78,19 @@ VdiQuery::Inventory VdiQuery::fetchInventory(SbellClient& client) {
     types.push_back(templateType());
     auto responses = client.queryObjects(types);
     Inventory result{mergeDesktops(responses), parseTemplates(responses.back())};
+    if (client.inventory()) {
+        if (result.desktops.failureRaw.empty()) client.inventory()->replaceDesktops(result.desktops.records);
+        if (result.templates.failureRaw.empty()) client.inventory()->replaceTemplates(result.templates.records);
+    }
     inventory.finish(result.desktops.failureRaw.empty() && result.templates.failureRaw.empty()
         ? "success" : "partial_failure");
     return result;
 }
 
 VdiQuery::DesktopList VdiQuery::fetchTemplates(SbellClient& client) {
-    return parseTemplates(fetch(client, templateType()));
+    auto result = parseTemplates(fetch(client, templateType()));
+    if (client.inventory() && result.failureRaw.empty()) client.inventory()->replaceTemplates(result.records);
+    return result;
 }
 
 vector<DesktopRecord> VdiQuery::parseDesktops(const string& xml, const string& familyType) {

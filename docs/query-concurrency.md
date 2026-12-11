@@ -79,9 +79,9 @@ one, preserving single-call behavior for authentication and actions.
 Each child gets a separate process group for exception cleanup. Pipe and logger
 fds use close-on-exec. In a batch failure the active groups are killed and direct
 children waited for; no query is intentionally left running in the background.
-SIGINT (Ctrl-C) and SIGTERM during process execution are handled by setting a
+SIGINT (Ctrl-C), SIGTERM and SIGHUP during process execution are handled by setting a
 signal-safe flag; the parent then cancels/reaps its children, records a cancelled
-command and exits with 128 + signal (130/143). No I/O or logging runs inside the
+command and exits with 128 + signal (130/143/129). No I/O or logging runs inside the
 signal handler. SIGKILL cannot be handled, and children that deliberately escape
 their process group are outside this cleanup guarantee. No backend timeout or output
 size cap has been added in this change. A hung query can still prevent command
