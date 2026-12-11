@@ -26,9 +26,9 @@ bool isUnauthorized(const string& output) {
 
 SbellClient::SbellClient(const string& token, size_t concurrency, InventorySink* inventory, PromptReader* prompts)
     : token(token), queryConcurrency(concurrency), inventory_(inventory), prompts_(prompts) {
-    if (this->token.empty()) throw runtime_error("Token is empty");
+    if (this->token.empty()) throw runtime_error(Error::clientTokenEmpty());
     if (concurrency < 1 || concurrency > 6)
-        throw runtime_error("Query concurrency must be between 1 and 6");
+        throw runtime_error(Error::invalidQueryConcurrency());
 }
 
 namespace {
@@ -43,11 +43,11 @@ void classify(const ProcessResult& result, LogSpan& request, const LogFields& co
     }
     if (result.exitCode != 0) {
         finish("failed", {{"process_exit_code", result.exitCode}, {"error_type", "process_failure"}});
-        throw BackendFailure("sbell process failed (exit " + to_string(result.exitCode) + ")");
+        throw BackendFailure(Error::processExitFailed(result.exitCode));
     }
     if (result.output.empty()) {
         finish("failed", {{"error_type", "empty_response"}});
-        throw BackendFailure("Empty sbell response");
+        throw BackendFailure(Error::emptyBackendResponse());
     }
     finish(SbellClient::isSuccess(result.output) ? "success" : "failed",
         {{"response_bytes", result.output.size()}, {"response_success", SbellClient::isSuccess(result.output)}});

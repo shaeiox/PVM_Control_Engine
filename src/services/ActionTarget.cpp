@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/logging/Logger.hpp>
 #include <pvm/services/ActionTarget.hpp>
 
@@ -29,7 +30,7 @@ PowerFamily vmFamilyFromXml(const string& xml, InventorySink* inventory) {
 
     family.noun = "VM";
     family.listCommand = "vms";
-    family.emptyMessage = "No virtual machines found.";
+    family.emptyMessage = Error::noVirtualMachines();
 
     for (const VmRecord& vm : ObjectsQuery::parseVms(xml, inventory)) {
         family.items.push_back({vm.index, vm.name, vm.uuid});
@@ -43,7 +44,7 @@ PowerFamily desktopFamilyFromRecords(const vector<DesktopRecord>& records) {
 
     family.noun = "Desktop";
     family.listCommand = "vdis";
-    family.emptyMessage = "No virtual desktops found.";
+    family.emptyMessage = Error::noVirtualDesktops();
 
     for (const DesktopRecord& d : records) {
         family.items.push_back({d.index, d.name, d.uuid});
@@ -57,7 +58,7 @@ PowerFamily templateFamilyFromRecords(const vector<DesktopRecord>& records) {
 
     family.noun = "Template";
     family.listCommand = "vdi template";
-    family.emptyMessage = "No desktop templates found.";
+    family.emptyMessage = Error::noDesktopTemplates();
 
     for (const DesktopRecord& d : records) {
         family.items.push_back({d.index, d.name, d.uuid});

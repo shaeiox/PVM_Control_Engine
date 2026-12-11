@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/CommandCatalog.hpp>
 #include <pvm/cli/CommandAliases.hpp>
 #include <algorithm>
@@ -46,7 +47,7 @@ unsigned distance(const std::string& a, const std::string& b) {
     }
     return previous.back();
 }
-std::string unknown(const std::string& word, const Words& allowed, const char* kind) {
+std::string unknown(const std::string& word, const Words& allowed, Error::Subject kind) {
     std::vector<std::pair<unsigned, std::string>> ranked;
     bool prefix = false;
     for (const auto& candidate : allowed) {
@@ -62,16 +63,9 @@ std::string unknown(const std::string& word, const Words& allowed, const char* k
         ranked.erase(std::remove_if(ranked.begin(), ranked.end(),
                                     [](const auto& r) { return r.first != 0; }),
                      ranked.end());
-    std::string result = prefix && ranked.size() > 1 ? "Ambiguous " : "Unknown ";
-    result += kind;
-    result += ".";
-    if (!ranked.empty()) {
-        result += " Candidates:";
-        for (std::size_t n = 0; n < std::min<std::size_t>(ranked.size(), 5); ++n)
-            result += " " + ranked[n].second;
-        result += ".";
-    }
-    return result + " Nothing executed; use the full command or Tab.";
+    Words candidates;
+    for (const auto& candidate : ranked) candidates.push_back(candidate.second);
+    return Error::unknownInput(prefix && ranked.size() > 1, kind, candidates);
 }
 const Words& configKeys() {
     static const Words keys = {"logging.enabled", "logging.directory", "logging.level",
@@ -218,7 +212,7 @@ Words CommandCatalog::inSection(const Words& args, ShellSection section) {
 }
 std::string CommandCatalog::validate(const Words& args, bool shell) {
     if (args.empty())
-        return "Usage: pce <command> [arguments]";
+        return Error::cliUsage();
     Words path;
     const CommandSpec* spec = nullptr;
     std::size_t i = 0;
@@ -238,21 +232,21 @@ std::string CommandCatalog::validate(const Words& args, bool shell) {
             if (path.empty() && args[i].rfind("-", 0) == 0)
                 return unknown(
                     args[i], {"--debug", "--no-log", "--query-concurrency", "--help", "--version"},
-                    "option");
+                    Error::Subject::Option);
             if (path.empty()) {
                 for (const auto& alias : CommandAliases::names())
                     addUnique(allowed, alias);
             }
-            return unknown(args[i], allowed, "command");
+            return unknown(args[i], allowed, Error::Subject::Command);
         }
         break;
     }
     if (!spec || spec->path != path)
-        return "Incomplete command. Use help for the available subcommands.";
+        return Error::incompleteCommand();
     if (spec->shellOnly && !shell)
-        return "This command requires the interactive shell.";
+        return Error::interactiveCommandRequired();
     const auto usage =
-        "Usage: " + joined(spec->path) + (spec->arguments.empty() ? "" : " " + spec->arguments);
+        Error::commandUsage(joined(spec->path), spec->arguments);
     auto count = args.size() - i;
     if (spec->power) {
         unsigned targets = 0, flags = 0;
@@ -260,7 +254,7 @@ std::string CommandCatalog::validate(const Words& args, bool shell) {
             if (args[j] == "--yes" || args[j] == "-y")
                 ++flags;
             else if (args[j].rfind("-", 0) == 0)
-                return unknown(args[j], {"--yes", "-y"}, "option");
+                return unknown(args[j], {"--yes", "-y"}, Error::Subject::Option);
             else
                 ++targets;
         }
@@ -268,12 +262,12 @@ std::string CommandCatalog::validate(const Words& args, bool shell) {
     }
     if (shell && spec->path == Words{"config", "set"} && count) {
         if (std::find(configKeys().begin(), configKeys().end(), args[i]) == configKeys().end())
-            return unknown(args[i], configKeys(), "configuration key");
+            return unknown(args[i], configKeys(), Error::Subject::ConfigurationKey);
         if (count >= 2) {
             auto values = configValues(args[i]);
             if (!values.empty() &&
                 std::find(values.begin(), values.end(), args[i + 1]) == values.end())
-                return unknown(args[i + 1], values, "value");
+                return unknown(args[i + 1], values, Error::Subject::Value);
         }
     }
     if (count < static_cast<std::size_t>(spec->minArgs) ||
@@ -286,7 +280,7 @@ std::string CommandCatalog::validateSectionVerb(const Words& args, ShellSection 
         return {};
     const auto allowed = complete({""}, section, CompletionCache{}).values;
     if (std::find(allowed.begin(), allowed.end(), args[0]) == allowed.end())
-        return unknown(args[0], allowed, "command");
+        return unknown(args[0], allowed, Error::Subject::Command);
     return {};
 }
 std::string CommandCatalog::help(const Words& prefix, ShellSection section, bool shell) {
@@ -337,11 +331,11 @@ CompletionResult CommandCatalog::complete(const Words& words, ShellSection secti
                 if (std::string(n).compare(0, args[1].size(), args[1]) == 0)
                     result.values.push_back(n);
             if (result.values.empty())
-                result.notice = "Expected concurrency value: 1..6.";
+                result.notice = Error::expectedConcurrency();
             return result;
         }
         if (args[1].size() != 1 || args[1][0] < '1' || args[1][0] > '6') {
-            result.notice = "Expected concurrency value: 1..6.";
+            result.notice = Error::expectedConcurrency();
             return result;
         }
         return complete(Words(args.begin() + 2, args.end()), section, cache);
@@ -356,7 +350,7 @@ CompletionResult CommandCatalog::complete(const Words& words, ShellSection secti
             if (flag.compare(0, args[0].size(), args[0]) == 0)
                 result.values.push_back(flag);
         if (result.values.empty())
-            result.notice = unknown(args[0], flags, "option");
+            result.notice = unknown(args[0], flags, Error::Subject::Option);
         return result;
     }
     if (args.size() == 1 && section != ShellSection::Root) {
@@ -375,7 +369,7 @@ CompletionResult CommandCatalog::complete(const Words& words, ShellSection secti
                 result.values.push_back(name);
         std::sort(result.values.begin(), result.values.end());
         if (result.values.empty())
-            result.notice = unknown(args[0], names, "command");
+            result.notice = unknown(args[0], names, Error::Subject::Command);
         return result;
     }
     if (args[0] == "enter")
@@ -402,13 +396,13 @@ CompletionResult CommandCatalog::complete(const Words& words, ShellSection secti
         if (supplied == 0 || flagFirst) {
             const auto& snapshot = cache.get(spec->targetKind);
             if (!snapshot.loaded)
-                result.notice = "Names are not loaded. Run list or refresh in the target section.";
+                result.notice = Error::completionNamesNotLoaded();
             else {
                 auto names = cache.suggest(spec->targetKind, partial);
                 for (const auto& name : names)
                     addUnique(result.values, name);
                 if (snapshot.limited || names.size() == 20)
-                    result.notice = "Suggestions are limited; type a longer prefix or UUID.";
+                    result.notice = Error::completionSuggestionsLimited();
             }
         }
         if (spec->power && !flagFirst && supplied <= 1 &&
@@ -429,21 +423,21 @@ CompletionResult CommandCatalog::complete(const Words& words, ShellSection secti
     // Readiness is syntactic, never a cached existence/authorization check.
     if (partial.empty() && !prefix.empty() && validate(prefix, true).empty()) {
         result.commandComplete = true;
-        result.notice = "Command complete. Press Enter to execute.";
+        result.notice = Error::completionReady();
     } else if (result.values.empty()) {
         auto error = validate(partial.empty() ? prefix : args, true);
         if (error.empty()) {
             result.commandComplete = true;
             if (!result.notice.empty())
                 result.notice += "\n";
-            result.notice += "Command complete. Press Enter to execute.";
+            result.notice += Error::completionReady();
         } else if (result.notice.empty())
             result.notice = error;
     }
     std::sort(result.values.begin(), result.values.end());
     if (result.values.size() > 20) {
         result.values.resize(20);
-        result.notice = "More candidates exist; type a longer prefix.";
+        result.notice = Error::completionMoreCandidates();
     }
     return result;
 }

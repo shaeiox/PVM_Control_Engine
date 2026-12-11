@@ -51,7 +51,7 @@ string VDITemplateCommand::format(
 ) {
     LogSpan formatting("output.format", LogLevel::Debug);
     if (templates.empty()) {
-        return "No desktop templates found.";
+        return Error::noDesktopTemplates();
     }
 
     // Disk count per template, straight from the raw XML.

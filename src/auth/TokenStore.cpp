@@ -24,7 +24,7 @@ static string tokenFilePath() {
     const char* home = getenv("HOME");
 
     if (home == nullptr || *home == '\0') {
-        throw runtime_error("HOME is not set; cannot locate the token file");
+        throw runtime_error(Error::homeNotSet());
     }
 
     return string(home) + "/.config/pce/token";
@@ -48,7 +48,7 @@ string TokenStore::load() {
 
 void TokenStore::clear() {
     if (::unlink(tokenFilePath().c_str()) && errno != ENOENT)
-        throw runtime_error("Cannot remove local token");
+        throw runtime_error(Error::cannotRemoveToken());
 }
 std::string TokenStore::revision() {
     struct stat info{};
@@ -75,7 +75,7 @@ void TokenStore::save(const string& token) {
     );
 
     if (fd == -1) {
-        throw runtime_error("Failed to open token file: " + path);
+        throw runtime_error(Error::tokenOpenFailed(path));
     }
 
     // In case the file already existed with wider permissions.
@@ -88,7 +88,7 @@ void TokenStore::save(const string& token) {
     close(fd);
 
     if (written != (ssize_t) content.size()) {
-        throw runtime_error("Failed to write token file: " + path);
+        throw runtime_error(Error::tokenWriteFailed(path));
     }
 }
 

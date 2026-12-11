@@ -42,7 +42,7 @@ string VDITemplateStatusCommand::execute() {
         id,
         "Template",
         "vdi template",
-        "No desktop templates found."
+        Error::noDesktopTemplates()
     );
 
     // The detail view is shared with `vdi status`; the formatter skips

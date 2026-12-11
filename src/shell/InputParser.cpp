@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/shell/InputParser.hpp>
 #include <cstdint>
 namespace pvm {
@@ -39,7 +40,7 @@ bool InputParser::safeText(const std::string& text) {
 ParsedInput InputParser::parse(const std::string& line, bool partial) {
     ParsedInput result;
     if (line.size() > maxLineBytes) {
-        result.error = "Input exceeds 4096 bytes; nothing executed.";
+        result.error = Error::inputTooLong();
         return result;
     }
     std::string word;
@@ -56,7 +57,7 @@ ParsedInput InputParser::parse(const std::string& line, bool partial) {
     for (std::size_t i = 0; i < line.size(); ++i) {
         unsigned char c = line[i];
         if (c < 32 || c == 127) {
-            result.error = "Control characters and multiline input are not supported.";
+            result.error = Error::controlCharactersUnsupported();
             return result;
         }
         if (!active && c == ' ')
@@ -92,24 +93,23 @@ ParsedInput InputParser::parse(const std::string& line, bool partial) {
             continue;
         }
         if (c == ';' || c == '|' || c == '&' || c == '<' || c == '>' || c == '`') {
-            result.error = "Shell operators are not supported. Quote literal names containing "
-                           "special characters.";
+            result.error = Error::shellOperatorsUnsupported();
             return result;
         }
         word += char(c);
     }
     if (!partial && (quote || escaped)) {
-        result.error = "Unclosed quote or trailing escape; nothing executed.";
+        result.error = Error::unclosedInput();
         return result;
     }
     if (active)
         append();
     result.trailingSpace = !line.empty() && line.back() == ' ' && !quote && !escaped;
     if (result.words.size() > 64)
-        result.error = "Too many arguments (maximum 64).";
+        result.error = Error::argumentLimitExceeded();
     for (const auto& token : result.words)
         if (!safeText(token))
-            result.error = "Invalid UTF-8 or control characters in input.";
+            result.error = Error::invalidInputEncoding();
     return result;
 }
 std::string InputParser::quote(const std::string& token) {

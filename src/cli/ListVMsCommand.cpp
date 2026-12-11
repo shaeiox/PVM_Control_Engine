@@ -25,7 +25,7 @@ string ListVMsCommand::execute() {
 string ListVMsCommand::format(const vector<VmRecord>& vms) {
     LogSpan formatting("output.format", LogLevel::Debug);
     if (vms.empty()) {
-        return "No virtual machines found.";
+        return Error::noVirtualMachines();
     }
 
     size_t numWidth = to_string(vms.size()).size();

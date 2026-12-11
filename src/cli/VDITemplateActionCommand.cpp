@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/VDITemplateActionCommand.hpp>
 
 #include <pvm/services/PowerActionRunner.hpp>
@@ -26,7 +27,7 @@ string VDITemplateActionCommand::execute() {
     VdiQuery::DesktopList list = VdiQuery::fetchTemplates(client);
 
     PowerFamily own{
-        "Template", "vdi template", "No desktop templates found.", {}
+        "Template", "vdi template", Error::noDesktopTemplates(), {}
     };
 
     for (const DesktopRecord& d : list.records) {

@@ -257,6 +257,7 @@ logging is enabled. Default inventory concurrency is still 3, overridable with
 
 | Component | Responsibility |
 |---|---|
+| `Error` | Central diagnostic text/builders and explicit display methods; see `errors.md` |
 | `CommandCatalog` | Fixed command metadata used by help, validation, completion and safe log labels |
 | `InputParser` | Bounded tokenization, quotes/escapes, no OS-shell interpretation |
 | `CommandEngine` | One command transaction: settings, logging, validation, authentication, dispatch |

@@ -89,7 +89,7 @@ string ListVDIsCommand::format(
 ) {
     LogSpan formatting("output.format", LogLevel::Debug);
     if (desktops.empty()) {
-        return "No virtual desktops found.";
+        return Error::noVirtualDesktops();
     }
 
     // Template labels and the started/off tally in one pass.

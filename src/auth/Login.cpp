@@ -34,7 +34,7 @@ string Login::authenticate(
 
     if (result.exitCode != 0) {
         throw runtime_error(
-            "sbell login process failed:\n" + result.output
+            Error::loginProcessFailed(result.output)
         );
     }
 
@@ -47,7 +47,7 @@ string Login::authenticate(
         statusStart == string::npos ||
         statusEnd == string::npos
     ) {
-        throw runtime_error("Invalid login response");
+        throw runtime_error(Error::invalidLoginResponse());
     }
 
     string status = output.substr(
@@ -57,7 +57,7 @@ string Login::authenticate(
 
     if (status != "success") {
         throw runtime_error(
-            "Login failed:\n" + output
+            Error::loginFailed(output)
         );
     }
 
@@ -71,7 +71,7 @@ string Login::authenticate(
         descriptionStart == string::npos ||
         descriptionEnd == string::npos
     ) {
-        throw runtime_error("Token not found");
+        throw runtime_error(Error::loginTokenMissing());
     }
 
     string token = output.substr(
@@ -80,7 +80,7 @@ string Login::authenticate(
     );
 
     if (token.empty()) {
-        throw runtime_error("Empty token");
+        throw runtime_error(Error::loginTokenEmpty());
     }
 
     return token;

@@ -1,3 +1,4 @@
+#include <pvm/core/Error.hpp>
 #include <pvm/cli/Application.hpp>
 #include <pvm/cli/CommandEngine.hpp>
 #include <pvm/shell/InteractiveShell.hpp>
@@ -15,8 +16,7 @@ int runApplication(int argc, char* argv[], const LogSettings& settings) {
             return InteractiveShell::run(settings, options);
         if (requested) {
             return executeCommand({"shell"}, settings, options, [] {
-                std::cerr << "Interactive shell requires terminal input and output. Use pce "
-                             "<command> for scripts.\n";
+                Error::show(Error::shellRequiresTerminal());
                 return 2;
             });
         }

@@ -28,7 +28,7 @@ bool isDestructive(const string& action) {
 }
 
 // Asks "<action> VM #3 'Oracle'? [y/N]" on stdin.
-// Throws "Action aborted." unless the answer is yes (EOF counts as no).
+// Throws ActionCancelled unless the answer is yes (EOF counts as no).
 void confirm(
     const string& noun,
     const string& action,
@@ -160,9 +160,7 @@ string PowerActionRunner::run(
 
     if (!SbellClient::isSuccess(response)) {
         throw BackendFailure(
-            "sbell '" + action + "' failed for " + noun + " #"
-            + to_string(number) + " '" + name + "':\n"
-            + response
+            Error::powerRequestFailed(action, noun, number, name, response)
         );
     }
 
