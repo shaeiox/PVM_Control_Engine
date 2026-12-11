@@ -24,7 +24,7 @@ public:
     // Flattens every <pvm_vmm_obj> into a VmRecord, numbered in server order.
     // Use SbellClient::isSuccess to tell a good answer from an error
     // payload; error payloads are displayed raw.
-    static std::vector<VmRecord> parseVms(const std::string& xml);
+    static std::vector<VmRecord> parseVms(const std::string& xml, InventorySink* inventory = nullptr);
 };
 
 }

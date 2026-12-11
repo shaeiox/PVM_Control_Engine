@@ -66,11 +66,11 @@ int LoggingCommand::run(const std::vector<std::string>& args, const LogSettings&
     settings.set(key, value);
     // Only allowlisted configuration keys, never arbitrary values/paths.
     Logger::instance().event(LogLevel::Info, "logging.config_changed", {{"key", key}});
-    std::cout << "Logging settings saved. Effective for subsequent invocations; in-flight commands retain their settings.\n";
+    std::cout << "Logging settings saved. Effective for the next command or invocation; in-flight commands retain their settings.\n";
     if (key == "logging.directory")
         std::cout << "Existing logs remain in the previous directory; no files were moved or deleted.\n";
     if (key == "logging.enabled" && value == "false")
-        std::cout << "Logging disabled for subsequent invocations. Existing logs were not deleted.\n";
+        std::cout << "Logging disabled for subsequent commands and invocations. Existing logs were not deleted.\n";
     return 0;
 }
 }

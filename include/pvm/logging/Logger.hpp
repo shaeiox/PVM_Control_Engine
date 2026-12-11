@@ -26,7 +26,8 @@ using LogFields = std::vector<std::pair<std::string, LogValue>>;
 class Logger {
 public:
     static Logger& instance();
-    void initialize(const LogConfig& config) noexcept;
+    void initialize(const LogConfig& config, const std::string& sessionId = "") noexcept;
+    static std::string makeId();
     void close() noexcept;
     bool enabled(LogLevel level = LogLevel::Info) const noexcept;
     void event(LogLevel level, const std::string& event,
@@ -41,7 +42,7 @@ private:
     LogConfig config_;
     bool active_ = false, warned_ = false, pruned_ = false;
     int directory_ = -1, lock_ = -1, file_ = -1;
-    std::string runId_;
+    std::string runId_, sessionId_;
     void append(const std::string& record);
 };
 

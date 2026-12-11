@@ -11,6 +11,10 @@ public:
     // Returns the stored token; throws std::runtime_error if there is none.
     static std::string load();
 
+    static void clear();
+    // Local stat-based revision, no token contents. Used at shell prompt boundaries.
+    static std::string revision();
+
     static void save(const std::string& token);
 };
 

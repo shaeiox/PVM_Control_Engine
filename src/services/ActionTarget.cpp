@@ -24,14 +24,14 @@ PowerTarget makeTarget(const PowerFamily& family, int index) {
     };
 }
 
-PowerFamily vmFamilyFromXml(const string& xml) {
+PowerFamily vmFamilyFromXml(const string& xml, InventorySink* inventory) {
     PowerFamily family;
 
     family.noun = "VM";
     family.listCommand = "vms";
     family.emptyMessage = "No virtual machines found.";
 
-    for (const VmRecord& vm : ObjectsQuery::parseVms(xml)) {
+    for (const VmRecord& vm : ObjectsQuery::parseVms(xml, inventory)) {
         family.items.push_back({vm.index, vm.name, vm.uuid});
     }
 
@@ -90,7 +90,7 @@ ActionTargetResolver::FamilyFetch ActionTargetResolver::fetchOtherFamilies(
             return result;
         }
 
-        result.families.push_back(vmFamilyFromXml(xml));
+        result.families.push_back(vmFamilyFromXml(xml, client.inventory()));
     }
 
     if (excludeNoun != "Desktop") {

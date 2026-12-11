@@ -53,6 +53,9 @@ string VDICommand::execute() {
     }
 
     if (subcommand == "template") {
+        if (args.size() == 4 && args[2] == "info") {
+            return VDITemplateStatusCommand(client, args[3]).execute();
+        }
         // Bare 'template' lists the family.
         if (args.size() == 2) {
             return VDITemplateCommand(client).execute();

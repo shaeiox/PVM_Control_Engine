@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 #include <cstddef>
+#include <pvm/core/InventorySink.hpp>
+#include <pvm/core/PromptReader.hpp>
 
 namespace pvm {
 
@@ -11,11 +13,16 @@ class SbellClient {
 private:
     std::string token;
     std::size_t queryConcurrency;
+    InventorySink* inventory_;
+    PromptReader* prompts_;
 
 public:
     static constexpr std::size_t defaultQueryConcurrency = 3;
     explicit SbellClient(const std::string& token,
-                         std::size_t concurrency = defaultQueryConcurrency);
+                         std::size_t concurrency = defaultQueryConcurrency,
+                         InventorySink* inventory = nullptr, PromptReader* prompts = nullptr);
+    InventorySink* inventory() const { return inventory_; }
+    PromptReader* prompts() const { return prompts_; }
 
     // Read-only user/objects queries only. Each type uses the existing query
     // syntax; no assumptions about support for combined XPath expressions.

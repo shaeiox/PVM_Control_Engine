@@ -19,7 +19,7 @@ string ListVMsCommand::execute() {
         throw BackendFailure(xml);
     }
 
-    return format(ObjectsQuery::parseVms(xml));
+    return format(ObjectsQuery::parseVms(xml, client.inventory()));
 }
 
 string ListVMsCommand::format(const vector<VmRecord>& vms) {

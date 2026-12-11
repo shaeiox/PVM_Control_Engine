@@ -33,18 +33,21 @@ void confirm(
     const string& noun,
     const string& action,
     int number,
-    const string& name
+    const string& name,
+    PromptReader* prompts
 ) {
     LogSpan wait("confirmation.wait", LogLevel::Info);
-    cout << action << " " << noun << " #" << number << " '" << name
-        << "'? [y/N] " << flush;
-
+    string question = action + " " + noun + " #" + to_string(number) + " '" + name + "'? [y/N] ";
     string answer;
-
-    // EOF (e.g. a script without --yes) counts as "no".
-    if (!getline(cin, answer)) {
-        wait.finish("cancelled");
-        throw ActionCancelled();
+    if (prompts) {
+        try { answer = prompts->readPrompt(question, false); }
+        catch (...) { wait.finish("cancelled"); throw; }
+    } else {
+        cout << question << flush;
+        if (!getline(cin, answer)) {
+            wait.finish("cancelled");
+            throw ActionCancelled();
+        }
     }
 
     const string trimmed = Format::toLower(Xml::trim(answer));
@@ -143,7 +146,7 @@ string PowerActionRunner::run(
         {{"action", action}, {"family", noun}, {"target_uuid", uuid},
          {"confirmation", assumeYes ? "assume_yes" : "interactive"}});
     try {
-        if (!assumeYes && isDestructive(action)) confirm(noun, action, number, name);
+        if (!assumeYes && isDestructive(action)) confirm(noun, action, number, name, client.prompts());
     } catch (const ActionCancelled&) {
         operation.finish("cancelled");
         throw;

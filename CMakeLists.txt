@@ -20,7 +20,17 @@ endif()
 #   include/pvm/services  shared command services (PowerActionRunner,
 #                         PowerArgs, ActionTarget)
 #   include/pvm/cli       CliApp and the command classes
+# Pinned BSD-licensed source, compiled in: no readline/ncurses runtime dependency.
+add_library(pce_line_editor STATIC third_party/linenoise/linenoise.c)
+target_include_directories(pce_line_editor PUBLIC third_party/linenoise)
+
 add_library(pvm_core STATIC
+    src/cli/CommandEngine.cpp
+    src/shell/InputParser.cpp
+    src/cli/CommandCatalog.cpp
+    src/shell/CompletionCache.cpp
+    src/shell/LineEditor.cpp
+    src/shell/InteractiveShell.cpp
     src/logging/LogConfig.cpp
     src/logging/Logger.cpp
     src/cli/Application.cpp
@@ -64,6 +74,7 @@ add_library(pvm_core STATIC
 )
 
 target_include_directories(pvm_core PUBLIC include)
+target_link_libraries(pvm_core PRIVATE pce_line_editor)
 
 add_executable(pce src/main.cpp)
 target_link_libraries(pce PRIVATE pvm_core)
@@ -76,6 +87,9 @@ target_link_libraries(parse-smoke PRIVATE pvm_core)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(shell-unit tests/ShellUnit.cpp)
+    target_link_libraries(shell-unit PRIVATE pvm_core)
+    add_test(NAME shell-unit COMMAND shell-unit)
     add_test(NAME parse-smoke-offline COMMAND parse-smoke ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/logging-smoke.xml)
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
@@ -87,7 +101,18 @@ if(BUILD_TESTING)
         add_test(NAME query-concurrency
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/QueryConcurrency.py
                     $<TARGET_FILE:logging-test-driver>)
-        set_tests_properties(logging-integration query-concurrency PROPERTIES TIMEOUT 120)
+        add_test(NAME shell-pty
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/ShellPty.py
+                    $<TARGET_FILE:logging-test-driver>)
+        set_tests_properties(logging-integration query-concurrency shell-pty PROPERTIES TIMEOUT 120)
     endif()
     add_test(NAME logging-setup-syntax COMMAND bash -n ${CMAKE_CURRENT_SOURCE_DIR}/scripts/setup-logging.sh)
 endif()
+
+include(GNUInstallDirs)
+install(TARGETS pce RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES third_party/linenoise/LICENSE
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/pce RENAME linenoise-LICENSE)
+install(FILES docs/logging.md docs/query-concurrency.md docs/interactive-shell.md
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/pce)
+install(PROGRAMS scripts/setup-logging.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/pce)

@@ -22,7 +22,7 @@ namespace {
 volatile sig_atomic_t interrupted = 0;
 void interruptHandler(int signal) { if (!interrupted) interrupted = signal; }
 struct InterruptGuard {
-    struct sigaction oldInt{}, oldTerm{};
+    struct sigaction oldInt{}, oldTerm{}, oldHup{};
     InterruptGuard() {
         interrupted = 0;
         struct sigaction action{};
@@ -34,10 +34,16 @@ struct InterruptGuard {
             ::sigaction(SIGINT, &oldInt, nullptr);
             throw std::runtime_error("Cannot install process termination handler");
         }
+        if (::sigaction(SIGHUP, &action, &oldHup)) {
+            ::sigaction(SIGINT, &oldInt, nullptr);
+            ::sigaction(SIGTERM, &oldTerm, nullptr);
+            throw std::runtime_error("Cannot install process hangup handler");
+        }
     }
     ~InterruptGuard() {
         ::sigaction(SIGINT, &oldInt, nullptr);
         ::sigaction(SIGTERM, &oldTerm, nullptr);
+        ::sigaction(SIGHUP, &oldHup, nullptr);
     }
 };
 void checkInterrupted() {

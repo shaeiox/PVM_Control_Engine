@@ -2,6 +2,7 @@
 #include <pvm/auth/TokenStore.hpp>
 
 #include <cstdlib>
+#include <cerrno>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -42,6 +43,18 @@ string TokenStore::load() {
     }
 
     return token;
+}
+
+void TokenStore::clear() {
+    if (::unlink(tokenFilePath().c_str()) && errno != ENOENT)
+        throw runtime_error("Cannot remove local token");
+}
+std::string TokenStore::revision() {
+    struct stat info{};
+    if (::stat(tokenFilePath().c_str(), &info)) return "missing";
+    return to_string(info.st_dev) + ":" + to_string(info.st_ino) + ":" + to_string(info.st_size)
+        + ":" + to_string(info.st_mtim.tv_sec) + ":" + to_string(info.st_mtim.tv_nsec)
+        + ":" + to_string(info.st_ctim.tv_sec) + ":" + to_string(info.st_ctim.tv_nsec);
 }
 
 void TokenStore::save(const string& token) {

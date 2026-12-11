@@ -29,7 +29,7 @@ string ObjectsQuery::fetch(SbellClient& client) {
     return response;
 }
 
-vector<VmRecord> ObjectsQuery::parseVms(const string& xml) {
+vector<VmRecord> ObjectsQuery::parseVms(const string& xml, InventorySink* inventory) {
     LogSpan parse("inventory.parse", LogLevel::Debug, {{"family", "VM"}, {"response_bytes", xml.size()}});
     vector<VmRecord> result;
 
@@ -148,6 +148,7 @@ vector<VmRecord> ObjectsQuery::parseVms(const string& xml) {
         result.push_back(vm);
     }
 
+    if (inventory) inventory->replaceVms(result);
     parse.finish("success", {{"record_count", result.size()}});
     return result;
 }
