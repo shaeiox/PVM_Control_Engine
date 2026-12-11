@@ -4,6 +4,8 @@
 #include <pvm/core/Convert.hpp>
 #include <pvm/core/Format.hpp>
 #include <pvm/core/Xml.hpp>
+#include <pvm/core/Error.hpp>
+#include <pvm/sbell/InventoryXml.hpp>
 #include <pvm/sbell/Constants.hpp>
 
 #include <string>
@@ -31,29 +33,24 @@ string ObjectsQuery::fetch(SbellClient& client) {
 
 vector<VmRecord> ObjectsQuery::parseVms(const string& xml, InventorySink* inventory) {
     LogSpan parse("inventory.parse", LogLevel::Debug, {{"family", "VM"}, {"response_bytes", xml.size()}});
+    auto response = InventoryXml::read(xml, "pvm_vmm_obj");
+    if (!response.success) throw BackendFailure(xml);
     vector<VmRecord> result;
 
     int index = 0;
 
     for (
         const string& block :
-        Xml::blocks(xml, "<pvm_vmm_obj>", "</pvm_vmm_obj>")
+        response.objects
     ) {
         VmRecord vm;
 
         vm.index = ++index;
         vm.raw = block;
 
-        // Top-level identity. The VM's own <name> follows </uuid>; nested
-        // <name> tags (disks, NICs, connections) live deeper, inside
-        // <virtual_machine> / <xobj_clist>, so position after </uuid>.
-        vm.uuid = Xml::text(block, "uuid");
-
-        size_t afterUuid = Xml::after(block, "uuid");
-
-        vm.name = afterUuid == string::npos
-            ? Xml::text(block, "name")
-            : Xml::text(block, "name", afterUuid);
+        const auto identity = InventoryXml::identity(block);
+        vm.uuid = identity.uuid;
+        vm.name = identity.name;
 
         // First <status> in the block is the object-level one.
         vm.objStatus = Xml::text(block, "status");

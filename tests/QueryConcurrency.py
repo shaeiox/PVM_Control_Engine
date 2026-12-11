@@ -55,6 +55,14 @@ elif mode == 'empty' and i == 1:
 else:
     # Force out-of-order completion, not merely simultaneous launch.
     time.sleep([.18, .03, .10, .04, .02, .06][i] if mode == 'normal' else .01)
+if mode == 'malformed' and i == 2:
+    print('<response><status>success</status><pvm_desktop_obj><uuid>partial')
+    event('end', index=i)
+    sys.exit(0)
+if mode == 'empty-inventory':
+    print('<response><status>success</status></response>')
+    event('end', index=i)
+    sys.exit(0)
 if (mode == 'optional' and i == 2) or (mode == 'template-error' and i == 5) or (mode == 'required' and i == 0):
     print('<response><status>error</status><description>SECRET_PAYLOAD</description></response>')
 else:
@@ -249,6 +257,31 @@ class QueryTests(unittest.TestCase):
         self.assertEqual(len(actions), 1)
         self.assertEqual(actions[0]['key'], '00000004-1111-1111-1111-111111111111')
         self.assertTrue(all(r['ns'] < actions[0]['ns'] for r in rows if r['kind'] == 'end'))
+
+    def test_corrupt_optional_family_is_not_empty_or_actionable(self):
+        for command in [('vdis',), ('vdi', 'stop', '1', '--yes'), ('vdi', 'template')]:
+            p = self.run_cli(*command, mode='malformed')
+            self.assertEqual(p.returncode, 1, p.stderr)
+            self.assertIn('inventory XML', p.stderr)
+            self.assertNotIn('Total:', p.stdout)
+            self.assertFalse([r for r in self.trace_rows() if r['kind'] == 'action'])
+            self.assertEqual((self.root / '.config/pce/token').read_text(), 'TOKEN_SECRET')
+
+    def test_valid_empty_inventory_remains_success(self):
+        for command in [('vdis',), ('vdi', 'template')]:
+            p = self.run_cli(*command, mode='empty-inventory')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertFalse([r for r in self.trace_rows() if r['kind'] == 'action'])
+
+    def test_all_desktop_and_template_power_dispatch(self):
+        for prefix, key in [(('vdi',), 1), (('vdi', 'template'), 6)]:
+            for action in ['start', 'stop', 'pause', 'resume', 'reset', 'kill']:
+                p = self.run_cli(*prefix, action, '1', '--yes', mode='quick')
+                self.assertEqual(p.returncode, 0, (prefix, action, p.stderr))
+                actions = [r for r in self.trace_rows() if r['kind'] == 'action']
+                self.assertEqual(len(actions), 1)
+                self.assertEqual(actions[0]['operation'], action)
+                self.assertEqual(actions[0]['key'], f'{key:08d}-1111-1111-1111-111111111111')
 
     def test_missing_binary_fails_cleanly(self):
         (self.bin / 'sbell').unlink()

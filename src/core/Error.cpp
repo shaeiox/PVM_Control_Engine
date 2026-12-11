@@ -45,6 +45,9 @@ const char* sessionExpired() noexcept {
 const char* homeNotSet() noexcept {
     return "HOME is not set; cannot locate the token file";
 }
+const char* tokenDurabilityFailed() noexcept {
+    return "Token replaced, but directory sync failed; persistence after a crash is uncertain.";
+}
 const char* cannotRemoveToken() noexcept {
     return "Cannot remove local token";
 }
@@ -173,6 +176,18 @@ const char* loggingUsage() noexcept {
 }
 
 // Inventory and target resolution
+const char* invalidInventoryXml() noexcept {
+    return "Malformed or unsupported inventory XML; no records published.";
+}
+const char* invalidInventoryIdentity() noexcept {
+    return "Inventory object has a missing or invalid UUID/name; no records published.";
+}
+const char* unexpectedInventoryObject() noexcept {
+    return "Unexpected inventory object schema; no records published.";
+}
+const char* inventoryResponseCountMismatch() noexcept {
+    return "Inventory response count does not match the requested families.";
+}
 const char* noVirtualMachines() noexcept {
     return "No virtual machines found.";
 }
@@ -476,6 +491,7 @@ ProcessInterrupted::ProcessInterrupted(int signal)
     : std::runtime_error(Error::processInterrupted()), signalNumber(signal) {}
 ActionCancelled::ActionCancelled() : std::runtime_error(Error::actionCancelled()) {}
 BackendFailure::BackendFailure(const std::string& message) : std::runtime_error(message) {}
+InventoryParseError::InventoryParseError(const std::string& message) : BackendFailure(message) {}
 TokenUnavailable::TokenUnavailable() : std::runtime_error(Error::notLoggedIn()) {}
 SessionExpired::SessionExpired() : std::runtime_error(Error::sessionExpired()) {}
 } // namespace pvm

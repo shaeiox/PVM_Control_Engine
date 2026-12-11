@@ -22,10 +22,9 @@ inline constexpr const char* kCmdLogin = "login";
 // here is the single change point for every listing and lookup.
 inline constexpr const char* kTypeVm = "pvm_vmm_virtual_machine";
 
-// Desktop families, in listing order. The lite type is the verified
-// one; the app/clone/link strings follow the same naming pattern but
-// are UNVERIFIED placeholders — a wrong string simply yields zero
-// records and is otherwise harmless.
+// Desktop type identifiers. The base Desktop remains required for compatibility;
+// lite and the other variants are optional according to VdiQuery::desktopFamilies.
+// app/clone/link identifiers still need verification against the deployed backend.
 inline constexpr const char* kTypeDesktop = "pvm_desktop_virtual_desktop";
 inline constexpr const char* kTypeDesktopLite = "pvm_desktop_lite_virtual_desktop";
 inline constexpr const char* kTypeDesktopApp = "pvm_desktop_app_virtual_desktop";     // placeholder - VERIFY

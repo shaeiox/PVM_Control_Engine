@@ -41,6 +41,7 @@ add_library(pvm_core STATIC
 
     src/sbell/Process.cpp
     src/sbell/SbellClient.cpp
+    src/sbell/InventoryXml.cpp
     src/sbell/ObjectsQuery.cpp
     src/sbell/VdiQuery.cpp
 
@@ -88,6 +89,21 @@ target_link_libraries(parse-smoke PRIVATE pvm_core)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(inventory-unit tests/InventoryUnit.cpp)
+    target_link_libraries(inventory-unit PRIVATE pvm_core)
+    add_test(NAME inventory-unit COMMAND inventory-unit)
+    add_executable(catalog-unit tests/CatalogUnit.cpp)
+    target_link_libraries(catalog-unit PRIVATE pvm_core)
+    add_test(NAME catalog-unit COMMAND catalog-unit)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        add_executable(token-store-unit tests/TokenStoreUnit.cpp)
+        target_link_libraries(token-store-unit PRIVATE pvm_core)
+        target_link_options(token-store-unit PRIVATE
+            -Wl,--wrap=write -Wl,--wrap=fchmod -Wl,--wrap=fsync
+            -Wl,--wrap=close -Wl,--wrap=renameat)
+        add_test(NAME token-store-unit COMMAND token-store-unit)
+        set_tests_properties(token-store-unit PROPERTIES TIMEOUT 30)
+    endif()
     add_executable(error-unit tests/ErrorUnit.cpp)
     target_link_libraries(error-unit PRIVATE pvm_core)
     add_test(NAME error-unit COMMAND error-unit)
@@ -119,6 +135,6 @@ include(GNUInstallDirs)
 install(TARGETS pce RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES third_party/linenoise/LICENSE
     DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/pce RENAME linenoise-LICENSE)
-install(FILES docs/logging.md docs/query-concurrency.md docs/interactive-shell.md docs/errors.md
+install(FILES docs/logging.md docs/query-concurrency.md docs/interactive-shell.md docs/errors.md docs/reliability.md
     DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/pce)
 install(PROGRAMS scripts/setup-logging.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/pce)

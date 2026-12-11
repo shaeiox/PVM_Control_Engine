@@ -88,3 +88,8 @@ Not every output string is an application error template:
    inline diagnostic literals and direct `cerr` output outside `Error.cpp`.
    It is a lightweight source guard, not a full C++ parser; review other newly
    introduced user-facing diagnostics as well.
+
+`InventoryParseError` derives from `BackendFailure` and distinguishes malformed
+inventory from an optional family's explicit application-level error. Its
+messages and the post-rename token durability warning also live in this catalog.
+See [reliability.md](reliability.md) for their failure semantics.

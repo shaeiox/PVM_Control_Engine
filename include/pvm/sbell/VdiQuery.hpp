@@ -24,6 +24,7 @@ public:
     struct DesktopList {
         std::vector<DesktopRecord> records;
         std::string failureRaw;
+        bool complete = true; // False for a failure or skipped optional family.
     };
 
     struct Inventory {
@@ -35,11 +36,18 @@ public:
     // server query. Families/records retain their historical numbering order.
     static Inventory fetchInventory(SbellClient& client);
 
-    // Desktop families in listing order. The lite type is the verified
-    // one; the app/clone/link strings follow the same naming pattern but
-    // are UNVERIFIED placeholders — a wrong string simply yields zero
-    // records. Fixing the table here is the single change point.
+    struct FamilyQuery {
+        std::string type;
+        bool required;
+    };
+    // Ordering controls row numbers only. Requirement is explicit metadata.
+    static const std::vector<FamilyQuery>& desktopFamilies();
     static const std::vector<std::string>& desktopTypes();
+
+    // Response merge boundary (no backend calls), also used for policy/reordering tests.
+    // Structural/identity corruption always throws, even for optional families.
+    static DesktopList parseDesktopResponses(const std::vector<FamilyQuery>& families,
+                                             const std::vector<std::string>& responses);
 
     // The template family type (single change point for the string).
     static const std::string& templateType();
@@ -47,9 +55,9 @@ public:
     // Runs the query for one type and returns sbell's raw response.
     static std::string fetch(SbellClient& client, const std::string& type);
 
-    // All desktop families merged and renumbered 1..N. A failed query on
-    // the verified (first) type surfaces as failureRaw; failures on
-    // unverified placeholder types are skipped best-effort.
+    // All desktop families merged and renumbered 1..N. A required family's
+    // application-level failure surfaces as failureRaw; optional failures are
+    // skipped with complete=false. Transport/auth/corrupt XML failures throw.
     static DesktopList fetchAllDesktops(SbellClient& client);
 
     // The template family (pvm_desktop_template).

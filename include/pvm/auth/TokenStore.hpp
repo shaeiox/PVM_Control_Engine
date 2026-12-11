@@ -15,6 +15,10 @@ public:
     // Local stat-based revision, no token contents. Used at shell prompt boundaries.
     static std::string revision();
 
+    // Atomic replacement, 0700 directory/0600 file. Requires owned, non-shared
+    // HOME/.config and rejects directory symlinks. Failures before rename leave
+    // the old token intact; a directory-sync failure reports uncertain durability
+    // after replacement. A hard kill may leave a private .token-* staging file.
     static void save(const std::string& token);
 };
 
