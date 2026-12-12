@@ -86,6 +86,9 @@ const char* unauthorizedSession() noexcept {
 }
 
 // Input, command validation and completion diagnostics
+const char* historyEmpty() noexcept {
+    return "History is empty.";
+}
 const char* inputTooLong() noexcept {
     return "Input exceeds 4096 bytes; nothing executed.";
 }

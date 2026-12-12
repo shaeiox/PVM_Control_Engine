@@ -153,6 +153,7 @@ const std::vector<CommandSpec>& CommandCatalog::commands() {
         add({"end"}, "", "Return to the root section", 0, 0, true);
         add({"quit"}, "", "Exit the shell", 0, 0, true);
         add({"cache", "status"}, "", "Show local completion inventory age and limits", 0, 0, true);
+        add({"history"}, "", "Show submitted commands, including errors (session only)", 0, 0, true);
         add({"history", "clear"}, "", "Clear in-memory history", 0, 0, true);
         return r;
     }();
@@ -308,7 +309,7 @@ std::string CommandCatalog::help(const Words& prefix, ShellSection section, bool
     if (shell && prefix.empty())
         out << "  help [command] / ? / <command> ?\n"
             << "  enter vm|vdi|template / exit / end / quit\n"
-            << "  do <root-command> / cache status / history clear / login <username> / logout\n"
+            << "  do <root-command> / cache status / history [clear] / login <username> / logout\n"
             << "  Tab completes only local data; enter a full command to execute.\n";
     return out.str();
 }

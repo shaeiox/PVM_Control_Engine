@@ -23,6 +23,12 @@ provided upstream. Local changes are intentionally small:
   input above the message, advance past wrapped rows (without an extra blank
   row at the exact margin), then redraw the same editable buffer below. This
   does not submit the command or add a history entry. Hide/Show for resize is
-  unchanged.
+  unchanged;
+- expose an optional length-aware history-navigation callback. PCE's standalone
+  `CommandHistory` owns all submitted entries, duplicates and draft navigation;
+  when the callback is installed the legacy internal list/temporary entry is
+  not populated or modified. The shared recall rendering/folding path remains
+  in linenoise, and explicit byte lengths prevent NUL-containing drafts from
+  being truncated into executable prefixes.
 
 Review and retain these patches and the PTY tests when updating the pin.

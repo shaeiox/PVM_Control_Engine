@@ -38,6 +38,7 @@ const char* authenticationRequired() noexcept;
 const char* unauthorizedSession() noexcept;
 
 // Input, command validation and completion diagnostics
+const char* historyEmpty() noexcept;
 const char* inputTooLong() noexcept;
 const char* controlCharactersUnsupported() noexcept;
 const char* shellOperatorsUnsupported() noexcept;

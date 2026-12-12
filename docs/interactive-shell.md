@@ -64,7 +64,8 @@ pce> quit
 - `login <username>` / `logout` are available in every section. Logout removes
   the current OS user's local token; it does not claim to revoke a remote token.
 - `cache status`: local snapshot count, accounting size and age. No server query.
-- `history clear`: clear in-memory command history.
+- `history`: show numbered submitted commands, including errors, oldest first.
+- `history clear`: clear in-memory command history and navigation draft.
 
 The existing `vdi template` expression still lists templates; it does not silently
 change into navigation. Interactive object lookups require an explicit verb:
@@ -159,9 +160,14 @@ between successive inventories. Power actions are not parallelized or retried.
   backend processing still has its existing XML/record memory requirements.
 - Input is limited to 4096 bytes and 64 arguments. Oversized edited/pasted lines
   are rejected as a whole, not executed after truncation.
-- History is at most 200 entries including the editor's temporary entry, in
-  memory only. No history file is created. Login/logout commands, passwords,
-  confirmation responses and failed commands are not added by the shell.
+- History retains the last 200 submitted lines (at most 4096 bytes each), in
+  memory only, plus one editing draft. No history file is created. Syntax errors,
+  unknown commands, help, invalid options, backend failures and consecutive
+  duplicates are retained, regardless of execution success. Password/confirmation
+  prompts, recognized login/logout commands, blank lines, cancelled drafts,
+  unsafe UTF-8/control characters and overflowed input are excluded. Arbitrary
+  secrets pasted into an ordinary command cannot reliably be identified; use
+  `history clear` if needed.
 - Login attempts/logout and authentication failures invalidate suggestions.
   Login/logout also clear history. Token file metadata is checked at prompt
   boundaries; an external token replacement invalidates suggestions/history and
@@ -261,7 +267,8 @@ logging is enabled. Default inventory concurrency is still 3, overridable with
 | `CommandCatalog` | Fixed command metadata used by help, validation, completion and safe log labels |
 | `InputParser` | Bounded tokenization, quotes/escapes, no OS-shell interpretation |
 | `CommandEngine` | One command transaction: settings, logging, validation, authentication, dispatch |
-| `InteractiveShell` | REPL, section changes, session identity, history policy |
+| `InteractiveShell` | REPL, section changes, session identity, submission/auth boundaries |
+| `CommandHistory` | Session history storage, admission policy, display and navigation |
 | `LineEditor` | The only linenoise adapter; terminal, signal and secret-prompt lifecycle |
 | `CompletionCache` | Bounded name/UUID snapshots and local suggestions |
 | `InventorySink` | Optional observer of already-parsed records; absent in one-shot mode |
@@ -301,3 +308,30 @@ pce(vm)> cluster
 The upper line is only a visual copy: it is not executed or added to history.
 Repeated Tab on unchanged input still suppresses duplicate messages. Wrapped
 input uses the editor's rendered character width, not its UTF-8 byte length.
+
+### Session history
+
+`history` is available directly at root and in VM/VDI/Template sections. It
+includes its own submitted line. `history clear` removes all entries, including
+itself; invalid history subcommands do not clear anything. Numbering is 1..N
+within the retained list, not a persistent audit identifier.
+
+Up/Down read the same `CommandHistory` entries that `history` displays; there is
+no second list inside the editor. Up starts at the newest entry. Down past the
+newest entry restores the draft you were typing before navigation. Editing a
+recalled command does not overwrite the original entry; pressing Enter submits
+and records the edited text as a new entry. Ctrl-C discards the draft. Recall
+never executes a command; Enter still goes through normal parsing, validation,
+fresh target resolution and confirmation. Commands are stored literally, not
+rewritten to canonical forms: a relative command recalled in a different section
+is interpreted in the current section, so review it before pressing Enter.
+
+Implementation: `include/pvm/shell/CommandHistory.hpp` and
+`src/shell/CommandHistory.cpp`. The module does not depend on linenoise, backend
+calls, files or execution results. `InteractiveShell` owns its lifetime and
+clears it at authentication boundaries. `LineEditor` only adapts the optional
+linenoise navigation callback; passwords and confirmation prompts never enter
+that path. No database, persistence interface, replay engine or background work
+is introduced. Unit tests cover policy, bounds and navigation; PTY tests cover
+failed submissions, recall/correction, drafts, clear, authentication and unsafe
+paste round trips.

@@ -126,6 +126,7 @@
 #define PASTE_MAX_BYTES LINENOISE_MAX_LINE
 static char *unsupported_term[] = {"dumb","cons25","emacs",NULL};
 static linenoiseCompletionCallback *completionCallback = NULL;
+static linenoiseHistoryCallback *historyCallback = NULL;
 static linenoiseHintsCallback *hintsCallback = NULL;
 static linenoiseFreeHintsCallback *freeHintsCallback = NULL;
 static char *linenoiseReadLine(FILE *fp, int *err);
@@ -1525,11 +1526,14 @@ void linenoiseEditMoveEnd(struct linenoiseState *l) {
 #define LINENOISE_HISTORY_NEXT 0
 #define LINENOISE_HISTORY_PREV 1
 void linenoiseEditHistoryNext(struct linenoiseState *l, int dir) {
-    if (history_len > 1) {
-        const char *src;
-        size_t len;
-        struct linenoiseFold f;
-
+    const char *src;
+    size_t len;
+    struct linenoiseFold f;
+    if (historyCallback) {
+        src = historyCallback(l->buf,l->len,dir == LINENOISE_HISTORY_PREV,&len);
+        if (src == NULL) return;
+    } else {
+        if (history_len <= 1) return;
         /* Update the current history entry before to
          * overwrite it with the next one. */
         free(history[history_len - 1 - l->history_index]);
@@ -1548,20 +1552,20 @@ void linenoiseEditHistoryNext(struct linenoiseState *l, int dir) {
          * fixed-buffer API, truncate the entry if it does not fit. */
         src = history[history_len - 1 - l->history_index];
         len = strlen(src);
-        if (linenoiseEditGrow(l,len) == -1 && len > l->buflen)
-            len = l->buflen;
-        memcpy(l->buf,src,len);
-        l->buf[len] = '\0';
-        l->len = l->pos = len;
-        linenoiseFoldClear(l);
-
-        /* History stores the real text, but not the original paste ranges.
-         * If the recalled entry needs folding, create one display fold now
-         * so text typed after recall remains outside the folded range. */
-        if (linenoiseBuildHistoryFold(l,&f))
-            linenoiseFoldAdd(l,f.start,f.end);
-        refreshLine(l);
     }
+    if (linenoiseEditGrow(l,len) == -1 && len > l->buflen)
+        len = l->buflen;
+    memcpy(l->buf,src,len);
+    l->buf[len] = '\0';
+    l->len = l->pos = len;
+    linenoiseFoldClear(l);
+
+    /* History stores the real text, but not the original paste ranges.
+     * If the recalled entry needs folding, create one display fold now
+     * so text typed after recall remains outside the folded range. */
+    if (linenoiseBuildHistoryFold(l,&f))
+        linenoiseFoldAdd(l,f.start,f.end);
+    refreshLine(l);
 }
 
 /* Delete the character at the right of the cursor without altering the cursor
@@ -1670,7 +1674,7 @@ int linenoiseEditStart(struct linenoiseState *l, int stdin_fd, int stdout_fd, ch
 
     /* The latest history entry is always our current buffer, that
      * initially is just an empty string. */
-    linenoiseHistoryAdd("");
+    if (!historyCallback) linenoiseHistoryAdd("");
 
     if (write(l->ofd,prompt,l->plen) == -1) return -1;
     return 0;
@@ -1854,8 +1858,7 @@ char *linenoiseEditFeed(struct linenoiseState *l) {
 
     switch(c) {
     case ENTER:    /* enter */
-        history_len--;
-        free(history[history_len]);
+        if (!historyCallback && history_len) free(history[--history_len]);
         if (mlmode) linenoiseEditMoveEnd(l);
         if (hintsCallback) {
             /* Force a refresh without hints to leave the previous
@@ -1867,7 +1870,7 @@ char *linenoiseEditFeed(struct linenoiseState *l) {
         }
         return strdup(l->buf);
     case CTRL_C:     /* ctrl-c */
-        if (history_len) free(history[--history_len]);
+        if (!historyCallback && history_len) free(history[--history_len]);
         errno = EAGAIN;
         return NULL;
     case BACKSPACE:   /* backspace */
@@ -1879,8 +1882,7 @@ char *linenoiseEditFeed(struct linenoiseState *l) {
         if (l->len > 0) {
             linenoiseEditDelete(l);
         } else {
-            history_len--;
-            free(history[history_len]);
+            if (!historyCallback && history_len) free(history[--history_len]);
             errno = ENOENT;
             return NULL;
         }
@@ -2205,7 +2207,11 @@ static void freeHistory(void) {
     }
 }
 
-/* At exit we'll try to fix the terminal to the initial conditions. */
+/* PCE: the application may own history instead of the internal list. */
+void linenoiseSetHistoryCallback(linenoiseHistoryCallback *fn) {
+    historyCallback = fn;
+}
+
 void linenoiseHistoryClear(void) {
     freeHistory();
     history = NULL;
@@ -2214,7 +2220,7 @@ void linenoiseHistoryClear(void) {
 
 void linenoiseEditAbort(struct linenoiseState *l) {
     (void)l;
-    if (history_len) free(history[--history_len]);
+    if (!historyCallback && history_len) free(history[--history_len]);
 }
 
 static void linenoiseAtExit(void) {
