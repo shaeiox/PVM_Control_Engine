@@ -120,8 +120,12 @@ pce(vm)> stop
 Usage: vm stop <number|uuid|name> [--yes]
 ```
 
-At root, `help` lists Public commands and navigation. Inside a section it shows
-that section first and Public commands separately. `commands` lists all five
+At root, `help` and `?` list Public commands and navigation. Inside VM, VDI,
+Template or Setting, a standalone `?` lists **only that section's commands**;
+`help` (also `--help`/`-h`) shows that section first and Public commands separately.
+This is a display distinction, not an execution restriction: Public commands
+still work everywhere. `<command> ?` keeps its targeted help behavior, including
+Public or cross-section commands. `do ?` requests the Public/root overview. `commands` lists all five
 categories. `help logs level` or `logs level ?` is allowed from any section and
 never changes configuration. `help config set` includes supported keys/ranges.
 Tab offers only available commands for execution; after `help`, cross-section

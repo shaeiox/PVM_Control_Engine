@@ -386,7 +386,7 @@ std::string CommandCatalog::validateSectionVerb(const Words &input, ShellSection
     return validate(args, true);
 }
 std::string CommandCatalog::help(const Words &input, ShellSection section, bool shell,
-                                 bool allSections) {
+                                 bool allSections, bool includePublic) {
     auto topic = normalize(input, false);
     if (!topic.empty() && topic[0] == "do")
         topic.erase(topic.begin());
@@ -430,7 +430,8 @@ std::string CommandCatalog::help(const Words &input, ShellSection section, bool 
     if (shell && !allSections && topic.empty()) {
         if (section != ShellSection::Root)
             emit(section);
-        emit(ShellSection::Root);
+        if (section == ShellSection::Root || includePublic)
+            emit(ShellSection::Root);
     } else {
         for (auto category : {ShellSection::Root, ShellSection::Vm, ShellSection::Vdi,
                               ShellSection::Template, ShellSection::Setting})
@@ -438,11 +439,15 @@ std::string CommandCatalog::help(const Words &input, ShellSection section, bool 
     }
     if (!any)
         return std::string(Error::noCommandHelp()) + "\n";
-    if (shell && topic.empty())
-        out << "\nHelp: help [command] / ? / <command> ? (never executes the command).\n"
-            << "Public commands work directly in every section; do is Public-only.\n"
-            << "Specialized commands require entering their section. CLI/script syntax is "
-               "unchanged.\n";
+    if (shell && topic.empty()) {
+        if (!allSections && !includePublic && section != ShellSection::Root)
+            out << "\nUse help to also show Public commands; <command> ? shows command help.\n";
+        else
+            out << "\nHelp: help [command] / ? / <command> ? (never executes the command).\n"
+                << "? lists only the current section; help also lists Public commands.\n"
+                << "Public commands work directly in every section; do is Public-only.\n"
+                << "Specialized commands require entering their section. CLI/script syntax is unchanged.\n";
+    }
     if (shell && (allSections || section == ShellSection::Vm || section == ShellSection::Vdi ||
                   section == ShellSection::Template))
         out << "\n<id>: number, UUID or name; quote names containing spaces.\n"
