@@ -729,6 +729,37 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(self.config.read_bytes(),original)
         self.assertEqual(self.calls(),[])
 
+    def test_question_lists_only_current_section_help_also_lists_public(self):
+        t=self.start(); original=self.config.read_bytes()
+        root=t.command('?')
+        self.assertIn('PUBLIC COMMANDS',root)
+        self.assertIn('  cluster',root)
+        for section,title in [('vm','VM'),('vdi','VDI'),('template','TEMPLATE'),('setting','SETTING')]:
+            prompt=f'pce({section})> '
+            t.command('enter '+section,prompt)
+            for command in ['?', '--no-log ?']:
+                out=t.command(command,prompt)
+                self.assertIn(title+' COMMANDS',out)
+                self.assertNotIn('PUBLIC COMMANDS',out)
+                for public in ['  cluster', '  version', '  history', '  enter vm',
+                               '  logs status', '  config show']:
+                    self.assertNotIn(public,out)
+                for other in ['VM','VDI','TEMPLATE','SETTING']:
+                    if other != title: self.assertNotIn(other+' COMMANDS',out)
+            for command in ['help','--help']:
+                out=t.command(command,prompt)
+                self.assertIn(title+' COMMANDS',out)
+                self.assertIn('PUBLIC COMMANDS',out)
+                self.assertIn('  cluster',out)
+            # The narrow overview does not change permissions or targeted help.
+            self.assertIn('Show cluster/node status',t.command('cluster ?',prompt))
+            self.assertIn('logs level <info|debug>',t.command('logs level ?',prompt))
+            out=t.command('do ?',prompt)
+            self.assertIn('PUBLIC COMMANDS',out)
+            self.assertNotIn(title+' COMMANDS',out)
+        self.assertEqual(self.calls(),[])
+        self.assertEqual(self.config.read_bytes(),original)
+
     def test_setting_level_persists_without_implicitly_enabling_logging(self):
         t=self.start(); t.command('enter setting','pce(setting)> ')
         self.assertIn('disabled',t.command('logs disable','pce(setting)> '))

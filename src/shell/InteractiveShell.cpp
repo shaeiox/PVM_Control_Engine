@@ -156,6 +156,9 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
                 continue;
             }
         }
+        // Preserve the standalone '?' spelling before normalization turns it
+        // into 'help'. A targeted '<command> ?' keeps the normal help path.
+        const bool sectionQuestion = args == Words{"?"} && !parsed.quoted.back();
         args = CommandCatalog::normalize(args, false);
         // '?' only acts as contextual help when it was not quoted/escaped.
         bool question = args.back() == "?" && !parsed.quoted.back();
@@ -171,7 +174,8 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
                     auto error = CommandCatalog::validate(args, true);
                     if (!error.empty()) { Error::show(error); return 2; }
                 }
-                std::cout << CommandCatalog::help(topic, routingSection, true, args == Words{"commands"});
+                std::cout << CommandCatalog::help(topic, routingSection, true,
+                                                  args == Words{"commands"}, !sectionQuestion);
                 return 0;
             });
             continue;

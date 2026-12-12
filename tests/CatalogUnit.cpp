@@ -144,6 +144,20 @@ int main() {
         check(CommandCatalog::help({}, ShellSection::Setting, true).find("logging.archives") !=
                   std::string::npos,
               "settings help lists keys");
+        for (auto section : {ShellSection::Vm, ShellSection::Vdi, ShellSection::Template,
+                             ShellSection::Setting}) {
+            auto local = CommandCatalog::help({}, section, true, false, false);
+            auto full = CommandCatalog::help({}, section, true);
+            check(local.find("PUBLIC COMMANDS") == std::string::npos, "question excludes Public");
+            check(full.find("PUBLIC COMMANDS") != std::string::npos, "help includes Public");
+            check(local.find("  cluster") == std::string::npos, "no public command rows");
+            check(CommandCatalog::help({"cluster"}, section, true, false, false).find("  cluster") != std::string::npos,
+                  "targeted help is not filtered by overview policy");
+            check(CommandCatalog::help({}, section, true, true, false).find("PUBLIC COMMANDS") != std::string::npos,
+                  "commands always lists every category");
+        }
+        check(CommandCatalog::help({}, ShellSection::Root, true, false, false).find("PUBLIC COMMANDS") != std::string::npos,
+              "root question still shows Public");
         check(!SbellCommands::exists("unknown"), "unknown handler absent");
         bool rejected = false;
         try {

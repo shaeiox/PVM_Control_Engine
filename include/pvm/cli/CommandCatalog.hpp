@@ -29,8 +29,10 @@ class CommandCatalog {
     static Words inSection(const Words &args, ShellSection section);
     static std::string validate(const Words &args, bool shell = false);
     static std::string validateSectionVerb(const Words &args, ShellSection section);
+    // includePublic controls only an unfiltered Shell section overview.
+    // Targeted help and the all-category listing remain independent of it.
     static std::string help(const Words &prefix = {}, ShellSection section = ShellSection::Root,
-                            bool shell = false, bool allSections = false);
+                            bool shell = false, bool allSections = false, bool includePublic = true);
     static CompletionResult complete(const Words &words, ShellSection section,
                                      const CompletionCache &cache);
     static const char *sectionName(ShellSection section);
