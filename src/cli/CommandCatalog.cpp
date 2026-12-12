@@ -75,6 +75,11 @@ void addUnique(std::vector<std::string> &result, const std::string &value) {
     if (std::find(result.begin(), result.end(), value) == result.end())
         result.push_back(value);
 }
+
+const Words kPowerActions = {"start", "stop", "pause", "resume", "reset", "kill"};
+const Words kGlobalOptions = {"--debug", "--no-log", "--query-concurrency",
+                              "--help", "--version"};
+
 const CommandSpec *match(const Words &args) {
     const CommandSpec *found = nullptr;
     for (const auto &spec : CommandCatalog::commands())
@@ -83,8 +88,7 @@ const CommandSpec *match(const Words &args) {
     return found;
 }
 bool power(const std::string &name) {
-    return name == "start" || name == "stop" || name == "pause" || name == "resume" ||
-           name == "reset" || name == "kill";
+    return std::find(kPowerActions.begin(), kPowerActions.end(), name) != kPowerActions.end();
 }
 } // namespace
 const std::vector<CommandSpec> &CommandCatalog::commands() {
@@ -163,7 +167,7 @@ const std::vector<CommandSpec> &CommandCatalog::commands() {
                 1, 1, false, spellings);
             r.back().target = true;
             r.back().targetKind = kind;
-            for (const char *action : {"start", "stop", "pause", "resume", "reset", "kill"}) {
+            for (const auto &action : kPowerActions) {
                 auto path = prefix;
                 path.push_back(action);
                 std::string verb = action;
@@ -268,7 +272,7 @@ std::string CommandCatalog::validate(const Words &args, bool shell) {
         if (!allowed.empty()) {
             if (path.empty() && args[i].rfind("-", 0) == 0)
                 return unknown(
-                    args[i], {"--debug", "--no-log", "--query-concurrency", "--help", "--version"},
+                    args[i], kGlobalOptions,
                     Error::Subject::Option);
             if (path.empty()) {
                 for (const auto &alias : CommandAliases::names())
@@ -379,7 +383,7 @@ std::string CommandCatalog::validateSectionVerb(const Words &input, ShellSection
     if (!spec) {
         if (args[0].rfind("-", 0) == 0)
             return unknown(args[0],
-                           {"--debug", "--no-log", "--query-concurrency", "--help", "--version"},
+                           kGlobalOptions,
                            Error::Subject::Option);
         return unknown(args[0], visibleNames(section), Error::Subject::Command);
     }
@@ -499,7 +503,7 @@ CompletionResult completeInput(const Words &words, ShellSection section,
         return completeInput(Words(args.begin() + 2, args.end()), section, cache, helpTopics);
     }
     if (args.size() == 1 && args[0].rfind("--", 0) == 0) {
-        Words flags{"--debug", "--no-log", "--query-concurrency", "--help", "--version"};
+        const Words &flags = kGlobalOptions;
         for (const auto &flag : flags)
             if (flag.compare(0, args[0].size(), args[0]) == 0)
                 result.values.push_back(flag);
