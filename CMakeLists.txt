@@ -139,6 +139,7 @@ include(GNUInstallDirs)
 install(TARGETS pce RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES third_party/linenoise/LICENSE
     DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/pce RENAME linenoise-LICENSE)
-install(FILES docs/logging.md docs/query-concurrency.md docs/interactive-shell.md docs/errors.md docs/reliability.md
+install(FILES docs/architecture.md docs/logging.md docs/query-concurrency.md
+    docs/interactive-shell.md docs/errors.md docs/reliability.md
     DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/pce)
 install(PROGRAMS scripts/setup-logging.sh DESTINATION ${CMAKE_INSTALL_DATADIR}/pce)
