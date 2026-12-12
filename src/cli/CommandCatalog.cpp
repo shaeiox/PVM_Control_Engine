@@ -114,6 +114,7 @@ const std::vector<CommandSpec> &CommandCatalog::commands() {
         add({"commands"}, "", "List all commands grouped by category", "Help");
         add({"version"}, "", "Show application version", "Session");
         add({"whoami"}, "", "Show the authenticated remote account", "Session");
+        add({"banner"}, "", "Show the PVM Control Engine banner", "Help", pub);
         add({"login"}, "<username>", "Authenticate; password is prompted securely", "Session", pub,
             1, 1);
         add({"logout"}, "", "Remove the local token and clear session data", "Session");

@@ -3,6 +3,7 @@
 #include <pvm/cli/CliApp.hpp>
 
 #include <pvm/auth/TokenStore.hpp>
+#include <pvm/cli/BannerCommand.hpp>
 #include <pvm/sbell/SbellClient.hpp>
 #include <pvm/cli/SbellCommands.hpp>
 
@@ -52,6 +53,10 @@ int CliApp::run(int argc, char* argv[]) {
 
     if (name == "login") {
         return LoginCommand().run(args, prompts_);
+    }
+
+    if (name == "banner") {
+        return BannerCommand().run();
     }
 
     // sbell commands

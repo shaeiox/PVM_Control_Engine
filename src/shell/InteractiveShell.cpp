@@ -3,6 +3,7 @@
 #include <pvm/shell/LineEditor.hpp>
 #include <pvm/shell/InputParser.hpp>
 #include <pvm/auth/TokenStore.hpp>
+#include <pvm/cli/Banner.hpp>
 #include <pvm/core/Error.hpp>
 #include <pvm/logging/Logger.hpp>
 #include <iostream>
@@ -31,8 +32,8 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
     options.inventory = &cache;
     options.prompts = &editor;
     std::string revision = tokenRevision();
-    std::cout << "PCE interactive shell. Type help or ?, Tab to complete, quit to leave.\n"
-              << "Completion uses local snapshots only; list/refresh loads names.\n";
+    std::cout << Banner::render();
+    std::cout << "Type 'help' or '?' for commands, 'quit' to exit.\n";
     recordSessionEvent("shell.started", settings, options);
     bool quit = false;
     bool verifyToken = true, needsLogin = false;

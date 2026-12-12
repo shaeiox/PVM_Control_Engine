@@ -21,7 +21,7 @@ int main() {
         std::set<std::string> backendRoots;
         const std::set<std::string> localRoots = {
             "help",    "commands", "version", "login", "logout", "logs",  "config", "shell",
-            "refresh", "enter",    "exit",    "end",   "quit",   "cache", "history"};
+            "refresh", "enter",    "exit",    "end",   "quit",   "cache", "history", "banner"};
         int powers = 0;
         for (const auto &spec : CommandCatalog::commands()) {
             check(!spec.path.empty() && paths.insert(spec.path).second, "unique catalog path");

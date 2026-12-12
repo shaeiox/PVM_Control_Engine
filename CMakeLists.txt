@@ -35,6 +35,8 @@ add_library(pvm_core STATIC
     src/logging/LogConfig.cpp
     src/logging/Logger.cpp
     src/cli/Application.cpp
+    src/cli/Banner.cpp
+    src/cli/BannerCommand.cpp
     src/cli/LoggingCommand.cpp
     src/core/Error.cpp
     src/core/Xml.cpp
