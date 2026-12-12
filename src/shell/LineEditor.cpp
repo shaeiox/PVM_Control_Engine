@@ -81,8 +81,12 @@ void completion(const char*, linenoiseCompletions* output) {
         }
         const auto displayKey = displayInput + "\n" + display;
         if (!display.empty() && displayKey != lastCompletionDisplay) {
+            // Leave a visual copy of the input above the notice/menu. This
+            // does not submit it or add it to history; the same buffer is
+            // redrawn below and remains editable.
+            if (linenoisePreserveLine(activeEditor) < 0)
+                return;
             lastCompletionDisplay = displayKey;
-            linenoiseHide(activeEditor);
             if (!result.notice.empty())
                 Error::showOnTerminal(result.notice);
             for (const auto& value : result.values)

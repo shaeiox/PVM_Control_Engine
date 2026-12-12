@@ -88,6 +88,9 @@ void linenoiseEditStop(struct linenoiseState *l);
 void linenoiseEditAbort(struct linenoiseState *l);
 void linenoiseHide(struct linenoiseState *l);
 void linenoiseShow(struct linenoiseState *l);
+/* PCE: preserve the displayed input and move below it without submitting.
+ * Print messages ending in CRLF, then call linenoiseShow to resume editing. */
+int linenoisePreserveLine(struct linenoiseState *l);
 
 /* Blocking API. */
 char *linenoise(const char *prompt);

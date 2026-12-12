@@ -18,6 +18,11 @@ provided upstream. Local changes are intentionally small:
 - keep completion acceptance bounded to the caller's fixed buffer;
 - commit the adapter's single completion/common-prefix replacement immediately
   on Tab instead of cycling through preview/original text. The adapter owns
-  candidate display and repeated-menu suppression.
+  candidate display and repeated-menu suppression;
+- expose `linenoisePreserveLine` for completion notices: retain the rendered
+  input above the message, advance past wrapped rows (without an extra blank
+  row at the exact margin), then redraw the same editable buffer below. This
+  does not submit the command or add a history entry. Hide/Show for resize is
+  unchanged.
 
 Review and retain these patches and the PTY tests when updating the pin.
