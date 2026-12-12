@@ -105,6 +105,12 @@ void linenoiseSetHintsCallback(linenoiseHintsCallback *);
 void linenoiseSetFreeHintsCallback(linenoiseFreeHintsCallback *);
 void linenoiseAddCompletion(linenoiseCompletions *, const char *);
 
+/* Optional application-owned history. previous=1 for Up, 0 for Down.
+ * Return NULL for no movement; otherwise return bytes valid through this call.
+ * With a callback installed the internal history and temporary entry are unused. */
+typedef const char *(linenoiseHistoryCallback)(const char *, size_t, int, size_t *);
+void linenoiseSetHistoryCallback(linenoiseHistoryCallback *);
+
 /* History API. */
 void linenoiseHistoryClear(void);
 int linenoiseHistoryAdd(const char *line);

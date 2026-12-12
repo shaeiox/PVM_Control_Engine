@@ -215,6 +215,95 @@ class ShellTests(unittest.TestCase):
         t.send('verison\x15version\r'); self.assertIn('pce 1.0.0',t.prompt())
         t.send('garbage\x03'); t.prompt()
         t.send('\x04'); self.assertEqual(t.finish(),0)
+    def test_history_lists_errors_duplicates_and_arrow_recall(self):
+        t=self.start()
+        lines=['verison','vm info "broken','vms; quit','--query-concurrency bad vms',
+               'help','version','version']
+        for line in lines: t.command(line)
+        # Every Enter, including duplicates and parser errors, is recallable.
+        for line in reversed(lines):
+            t.send('\x1b[A'); t.expect('pce> '+line)
+        t.send('\x03'); t.prompt()
+        out=t.command('history')
+        for i,line in enumerate(lines+['history'],1):
+            self.assertIn(f'{i}  {line}\r\n',out)
+        self.assertEqual(self.calls(),[])
+
+    def test_history_failed_backend_confirmation_and_section_commands(self):
+        t=self.start(); self.mode.write_text('error')
+        t.command('vms'); self.mode.write_text('ok')
+        t.command('enter vm','pce(vm)> ')
+        t.command('stpo 1','pce(vm)> ')
+        t.send('stop 1\r'); t.expect('[y/N] '); t.send('n\n'); t.prompt('pce(vm)> ')
+        count=len(self.all_calls())
+        t.send('\x1b[A'); t.expect('pce(vm)> stop 1')
+        t.send('\x03'); t.prompt('pce(vm)> ')
+        out=t.command('history','pce(vm)> ')
+        for i,line in enumerate(['vms','enter vm','stpo 1','stop 1','history'],1):
+            self.assertIn(f'{i}  {line}\r\n',out)
+        self.assertNotRegex(out,r'(?m)^\d+  n\r?$')
+        self.assertEqual(len(self.all_calls()),count) # recall cannot run a power action
+
+    def test_history_draft_restore_and_immutable_submitted_entries(self):
+        t=self.start(); t.command('version'); t.command('help')
+        t.send('draft\x1b[A'); t.expect('pce> help')
+        t.send('x\x1b[A'); t.expect('pce> version')
+        t.send('\x1b[B'); t.expect('pce> help')
+        t.send('\x1b[B'); t.expect('pce> draft')
+        t.send('\x03'); t.prompt()
+        out=t.command('history')
+        self.assertIn('1  version\r\n2  help\r\n3  history\r\n',out)
+        self.assertNotIn('helpx',out)
+        self.assertNotIn('draft',out)
+
+    def test_history_clear_and_unsafe_or_cancelled_input(self):
+        t=self.start(); t.command('version'); t.command('history clear')
+        # Up on cleared history must not restore either version or history clear.
+        start=len(t.all)
+        t.send('\x1b[A\r'); t.prompt()
+        self.assertNotIn(b'version',t.all[start:])
+        t.send('cancelled-input\x03'); t.prompt()
+        t.send(b'\x1b[200~vms\x00junk\x1b[201~\r'); t.prompt()
+        t.send(b'\x1b[200~vms\nquit\x1b[201~\r'); t.prompt()
+        t.send(b'\x1b[200~'+b'x'*5000+b'\x1b[201~\r'); t.prompt()
+        out=t.command('history')
+        self.assertIn('1  history\r\n',out)
+        self.assertNotRegex(out,r'(?m)^2  ')
+        self.assertEqual(self.calls(),[])
+
+    def test_history_authentication_and_token_change_clear_entries(self):
+        t=self.start(); t.command('verison')
+        t.send('login operator\r'); t.expect('Password: '); t.send('PASSWORD_SECRET\n'); t.prompt()
+        out=t.command('history')
+        self.assertIn('1  history\r\n',out)
+        self.assertNotIn('verison',out)
+        self.assertNotIn('PASSWORD_SECRET',out)
+        self.assertNotRegex(out,r'(?m)^\d+  login')
+        t.command('another-typo')
+        self.token.write_text('REPLACED_TOKEN')
+        t.command('version') # boundary detects replacement after this command
+        out=t.command('history')
+        self.assertIn('1  history\r\n',out)
+        self.assertNotIn('another-typo',out)
+
+    def test_history_navigation_cannot_truncate_unsafe_draft_into_command(self):
+        t=self.start(); t.command('version')
+        for draft in [b'vms\x00junk',b'vms\nquit']:
+            t.send(b'\x1b[200~'+draft+b'\x1b[201~\x1b[A\x1b[B\r')
+            self.assertIn('Control characters and multiline input are not supported.',t.prompt())
+        self.assertEqual(self.calls(),[])
+        out=t.command('history')
+        self.assertIn('1  version\r\n2  history\r\n',out)
+
+    def test_history_recalled_typo_can_be_corrected_and_run_once(self):
+        t=self.start(); t.command('verison')
+        t.send('\x1b[A'); t.expect('pce> verison')
+        t.send('\x15version\r'); out=t.prompt()
+        self.assertEqual(out.count('pce 1.0.0'),1)
+        out=t.command('history')
+        self.assertIn('1  verison\r\n2  version\r\n3  history\r\n',out)
+        self.assertEqual(self.calls(),[])
+
     def test_bad_quotes_operators_and_paste_never_execute(self):
         t=self.start()
         for line in ['vms; quit','vm info "broken']:

@@ -1,3 +1,4 @@
+#include <pvm/shell/CommandHistory.hpp>
 #include <pvm/shell/InteractiveShell.hpp>
 #include <pvm/shell/LineEditor.hpp>
 #include <pvm/shell/InputParser.hpp>
@@ -21,7 +22,8 @@ bool localControl(const std::string& command) {
 }
 } // namespace
 int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options) {
-    LineEditor editor;
+    CommandHistory history;
+    LineEditor editor(history);
     CompletionCache cache;
     ShellSection section = ShellSection::Root;
     options.shell = true;
@@ -39,7 +41,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
         auto now = tokenRevision();
         if (now != revision) {
             cache.clear();
-            editor.clearHistory();
+            history.clear();
             revision = now;
             verifyToken = true;
         }
@@ -66,7 +68,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
         }
         if (needsLogin) {
             cache.clear();
-            editor.clearHistory();
+            history.clear();
             section = ShellSection::Root;
             try {
                 TokenStore::clear();
@@ -114,6 +116,10 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
         }
         if (line.state == ReadState::End)
             break;
+        // Record submitted input once, independent of parse/validation/execution
+        // success. Never record the editor's truncated buffer after overflow.
+        if (line.state == ReadState::Line)
+            history.record(line.text);
         auto parsed = InputParser::parse(line.text);
         if (line.state == ReadState::TooLong)
             parsed.error = Error::inputTooLong();
@@ -164,7 +170,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
         }
         if (localControl(args[0])) {
             auto error = CommandCatalog::validate(args, true);
-            int code = executeCommand(args, settings, perCommand, [&] {
+            executeCommand(args, settings, perCommand, [&] {
                 if (!error.empty()) {
                     Error::show(error);
                     return 2;
@@ -185,12 +191,12 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
                                                                     : ShellSection::Root;
                 } else if (args[0] == "cache")
                     std::cout << cache.status();
-                else if (args[0] == "history")
-                    editor.clearHistory();
+                else if (args[0] == "history") {
+                    if (args.size() == 2) history.clear();
+                    else history.print(std::cout);
+                }
                 return 0;
             });
-            if (!code && args[0] != "history")
-                editor.remember(line.text);
             continue;
         }
         if (args[0] == "do" && args.size() == 1) {
@@ -217,15 +223,13 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
         bool authentication = args[0] == "login" || args[0] == "logout";
         if (authentication) {
             cache.clear();
-            editor.clearHistory();
+            history.clear();
         }
         CommandOutcome outcome;
         int code = executeCommand(args, settings, perCommand, {}, &outcome);
         needsLogin = outcome.authenticationRequired || (args[0] == "logout" && code == 0);
         if (authentication && code == 0)
             revision = tokenRevision();
-        if (!code && !authentication)
-            editor.remember(line.text);
         if (LineEditor::pendingSignal() == SIGTERM || LineEditor::pendingSignal() == SIGHUP ||
             code == 143 || code == 129) {
             exitCode = code == 143 || code == 129 ? code : 128 + LineEditor::pendingSignal();

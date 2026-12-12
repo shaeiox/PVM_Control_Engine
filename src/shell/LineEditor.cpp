@@ -1,3 +1,4 @@
+#include <pvm/shell/CommandHistory.hpp>
 #include <pvm/shell/LineEditor.hpp>
 #include <pvm/shell/InputParser.hpp>
 #include <pvm/core/Error.hpp>
@@ -23,6 +24,19 @@ void signalHandler(int number) {
 }
 const LineEditor::Completer* activeCompleter = nullptr;
 linenoiseState* activeEditor = nullptr;
+CommandHistory* activeHistory = nullptr;
+const char* historyNavigation(const char* buffer, size_t length, int previous, size_t* outLength) {
+    // No exception may cross the C callback boundary. Preserve draft bytes,
+    // including invalid pasted input, so recall cannot silently truncate it.
+    try {
+        if (!activeHistory) return nullptr;
+        const auto* entry = previous ? activeHistory->previous(std::string(buffer, length))
+                                     : activeHistory->next();
+        if (!entry) return nullptr;
+        *outLength = entry->size();
+        return entry->data();
+    } catch (...) { return nullptr; }
+}
 // Suppress repeated menus only while input and cursor are unchanged. Cleared
 // on each edit key/read, not a process-wide history of previously seen inputs.
 std::string lastCompletionDisplay;
@@ -106,6 +120,7 @@ struct EditGuard {
         linenoiseEditStop(&state);
         activeCompleter = nullptr;
         activeEditor = nullptr;
+        activeHistory = nullptr;
     }
 };
 struct TerminalRestore {
@@ -143,22 +158,15 @@ struct LineEditor::Signals {
             ::sigaction(numbers[i], &old[i], nullptr);
     }
 };
-LineEditor::LineEditor() : signals_(new Signals) {
-    linenoiseHistorySetMaxLen(200); // Includes the editor's temporary entry.
+LineEditor::LineEditor(CommandHistory& history) : signals_(new Signals), history_(history) {
     linenoiseSetMultiLine(1);
     linenoiseSetCompletionCallback(completion);
+    linenoiseSetHistoryCallback(historyNavigation);
 }
 LineEditor::~LineEditor() {
     linenoiseSetCompletionCallback(nullptr);
-    linenoiseHistoryClear();
+    linenoiseSetHistoryCallback(nullptr);
     delete signals_;
-}
-void LineEditor::remember(const std::string& line) {
-    if (line.size() <= InputParser::maxLineBytes)
-        linenoiseHistoryAdd(line.c_str());
-}
-void LineEditor::clearHistory() {
-    linenoiseHistoryClear();
 }
 int LineEditor::pendingSignal() {
     return pending;
@@ -172,10 +180,13 @@ ReadLine LineEditor::read(const std::string& prompt, const Completer& completer)
     linenoiseState state{};
     activeCompleter = &completer;
     activeEditor = &state;
+    activeHistory = &history_;
+    history_.resetNavigation();
     if (linenoiseEditStart(&state, STDIN_FILENO, STDOUT_FILENO, buffer, sizeof(buffer),
                            prompt.c_str()) < 0) {
         activeCompleter = nullptr;
         activeEditor = nullptr;
+        activeHistory = nullptr;
         throw std::runtime_error(Error::cannotStartEditor());
     }
     lastCompletionDisplay.clear();

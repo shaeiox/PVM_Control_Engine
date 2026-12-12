@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 namespace pvm {
+class CommandHistory;
 enum class ReadState { Line, Cancelled, End, Interrupted, TooLong };
 struct ReadLine {
     ReadState state;
@@ -14,17 +15,16 @@ struct ReadLine {
 class LineEditor : public PromptReader {
   public:
     using Completer = std::function<CompletionResult(const Words&)>;
-    LineEditor();
+    explicit LineEditor(CommandHistory& history);
     ~LineEditor();
     ReadLine read(const std::string& prompt, const Completer& completer);
     std::string readPrompt(const std::string& prompt, bool secret) override;
-    void remember(const std::string& line);
-    void clearHistory();
     static int pendingSignal();
     static void clearInterrupt();
 
   private:
     struct Signals;
     Signals* signals_;
+    CommandHistory& history_;
 };
 } // namespace pvm

@@ -26,6 +26,7 @@ target_include_directories(pce_line_editor PUBLIC third_party/linenoise)
 
 add_library(pvm_core STATIC
     src/cli/CommandEngine.cpp
+    src/shell/CommandHistory.cpp
     src/shell/InputParser.cpp
     src/cli/CommandCatalog.cpp
     src/shell/CompletionCache.cpp
@@ -89,6 +90,9 @@ target_link_libraries(parse-smoke PRIVATE pvm_core)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(history-unit tests/HistoryUnit.cpp)
+    target_link_libraries(history-unit PRIVATE pvm_core)
+    add_test(NAME history-unit COMMAND history-unit)
     add_executable(inventory-unit tests/InventoryUnit.cpp)
     target_link_libraries(inventory-unit PRIVATE pvm_core)
     add_test(NAME inventory-unit COMMAND inventory-unit)
