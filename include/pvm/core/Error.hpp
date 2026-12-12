@@ -59,6 +59,8 @@ const char* cliUsage() noexcept;
 const char* helpHint() noexcept;
 const char* globalOptionsUsage() noexcept;
 const char* loginUsage() noexcept;
+std::string commandSectionRequired(const std::string& section);
+const char* noCommandHelp() noexcept;
 const char* doUsage() noexcept;
 const char* vmUsage() noexcept;
 const char* vmStatusUsage() noexcept;

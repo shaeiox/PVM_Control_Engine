@@ -1,4 +1,5 @@
 #include <iostream>
+#include <algorithm>
 #include <pvm/cli/CommandAliases.hpp>
 #include <pvm/cli/CommandCatalog.hpp>
 #include <pvm/cli/SbellCommands.hpp>
@@ -30,6 +31,8 @@ int main() {
                 args.push_back("1");
             else if (spec.path == Words{"login"})
                 args.push_back("test-user");
+            else if (spec.path == Words{"logs", "level"})
+                args.push_back("debug");
             else if (spec.path == Words{"config", "set"}) {
                 args.push_back("logging.level");
                 args.push_back("debug");
@@ -58,26 +61,34 @@ int main() {
                 }
                 check(!CommandCatalog::validate(spec.path, true).empty(), "power needs target");
             }
-            if (spec.path[0] == "vm" || spec.path[0] == "vdi") {
-                ShellSection section = spec.path[0] == "vm" ? ShellSection::Vm : ShellSection::Vdi;
-                size_t prefix = 1;
-                if (spec.path.size() > 1 && spec.path[1] == "template") {
-                    section = ShellSection::Template;
-                    prefix = 2;
+            check(!spec.group.empty() && !spec.shellPaths.empty(), "category metadata");
+            for (auto section : {ShellSection::Root, ShellSection::Vm, ShellSection::Vdi,
+                                 ShellSection::Template, ShellSection::Setting}) {
+                const bool allowed = !spec.cliOnly && (spec.section == ShellSection::Root ||
+                                                       spec.section == section);
+                check(CommandCatalog::validateSectionVerb(args, section).empty() == allowed,
+                      "canonical execution follows scope");
+                if (!allowed)
+                    continue;
+                for (const auto &spelling : spec.shellPaths) {
+                    Words local = spelling;
+                    local.insert(local.end(), args.begin() + spec.path.size(), args.end());
+                    check(CommandCatalog::inSection(local, section) == args,
+                          "local/canonical parity");
+                    check(CommandCatalog::validateSectionVerb(local, section).empty(),
+                          "local sample executes");
+                    local.push_back("");
+                    if (spec.path != Words{"help"})
+                        check(CommandCatalog::complete(local, section, CompletionCache{})
+                                  .commandComplete,
+                              "completion and execution parity");
                 }
-                Words local(args.begin() + prefix, args.end());
-                if (local.empty())
-                    local = {"list"};
-                check(CommandCatalog::validateSectionVerb(local, section).empty(),
-                      "section verb known");
-                check(CommandCatalog::inSection(local, section) == args,
-                      "section/root dispatch parity");
-                if (spec.target) {
-                    const auto kind = section == ShellSection::Vm         ? InventoryKind::Vm
-                                      : section == ShellSection::Template ? InventoryKind::Template
-                                                                          : InventoryKind::Desktop;
-                    check(spec.targetKind == kind, "section/target family parity");
-                }
+            }
+            if (spec.target) {
+                const auto kind = spec.section == ShellSection::Vm         ? InventoryKind::Vm
+                                  : spec.section == ShellSection::Template ? InventoryKind::Template
+                                                                           : InventoryKind::Desktop;
+                check(spec.targetKind == kind, "section/target family parity");
             }
         }
         check(backendRoots ==
@@ -92,6 +103,47 @@ int main() {
               "VM section list");
         check(CommandCatalog::inSection({"list"}, ShellSection::Vdi) == Words{"vdis"},
               "VDI section list");
+        CompletionCache cache;
+        for (auto section : {ShellSection::Root, ShellSection::Vm, ShellSection::Vdi,
+                             ShellSection::Template, ShellSection::Setting}) {
+            auto logs = CommandCatalog::complete({"logs", ""}, section, cache).values;
+            auto config = CommandCatalog::complete({"config", ""}, section, cache).values;
+            if (section == ShellSection::Setting) {
+                check(logs == Words({"disable", "enable", "level", "status"}),
+                      "Setting logging vocabulary");
+                check(config == Words({"set", "show"}), "Setting config vocabulary");
+                check(CommandCatalog::complete({"logs", "level", ""}, section, cache).values ==
+                          Words({"debug", "info"}),
+                      "level values");
+            } else {
+                check(logs == Words{"status"} && config == Words{"show"},
+                      "Public read-only vocabulary");
+                check(!CommandCatalog::complete({"logs", "level", "debug", ""}, section, cache)
+                           .commandComplete,
+                      "forbidden command never ready");
+            }
+            check(CommandCatalog::complete({"do", "logs", ""}, section, cache).values ==
+                      Words{"status"},
+                  "do stays Public");
+            check(CommandCatalog::complete({"help", "logs", "l"}, section, cache).values ==
+                      Words{"level"},
+                  "help crosses scopes");
+        }
+        auto root = CommandCatalog::complete({""}, ShellSection::Root, cache).values;
+        check(std::find(root.begin(), root.end(), "vm") == root.end(),
+              "root has no direct VM completion");
+        auto setting = CommandCatalog::complete({""}, ShellSection::Setting, cache).values;
+        check(std::find(setting.begin(), setting.end(), "list") == setting.end(),
+              "Setting is not an inventory family");
+        check(CommandCatalog::complete({"enter", ""}, ShellSection::Root, cache).values ==
+                  Words({"setting", "template", "vdi", "vm"}),
+              "all navigation destinations");
+        check(CommandCatalog::help({}, ShellSection::Root, true).find("  logs enable") ==
+                  std::string::npos,
+              "root help hides mutations");
+        check(CommandCatalog::help({}, ShellSection::Setting, true).find("logging.archives") !=
+                  std::string::npos,
+              "settings help lists keys");
         check(!SbellCommands::exists("unknown"), "unknown handler absent");
         bool rejected = false;
         try {

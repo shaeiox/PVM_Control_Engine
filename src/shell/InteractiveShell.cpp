@@ -142,29 +142,50 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             Error::show(Error::commandRequired(), std::cout);
             continue;
         }
-        bool rootCommand = section == ShellSection::Root || args[0] == "do";
+        // `do` is a Public-only compatibility prefix, not a scope escape.
+        auto routingSection = section;
+        if (args[0] == "do") {
+            args.erase(args.begin());
+            routingSection = ShellSection::Root;
+            if (args.empty()) {
+                Error::show(Error::doUsage(), std::cout);
+                continue;
+            }
+            if (!parseGlobalOptions(args, perCommand) || args.empty()) {
+                executeCommand(args, settings, perCommand);
+                continue;
+            }
+        }
+        args = CommandCatalog::normalize(args, false);
         // '?' only acts as contextual help when it was not quoted/escaped.
         bool question = args.back() == "?" && !parsed.quoted.back();
         bool help = args[0] == "help" || args[0] == "?" || args[0] == "commands";
         if (help || question) {
             Words topic;
-            if (help && args.size() > 1)
-                topic = Words(args.begin() + 1, args.end());
-            else if (question && args.size() > 1)
+            if (question && args.size() > 1)
                 topic = Words(args.begin(), args.end() - 1);
+            else if (help && args.size() > 1)
+                topic = Words(args.begin() + 1, args.end());
             executeCommand({"help"}, settings, perCommand, [&] {
-                auto helpSection = section;
-                if (!topic.empty() && topic[0] == "do") {
-                    topic.erase(topic.begin());
-                    helpSection = ShellSection::Root;
+                if (help && !question) {
+                    auto error = CommandCatalog::validate(args, true);
+                    if (!error.empty()) { Error::show(error); return 2; }
                 }
-                if (!topic.empty() && helpSection != ShellSection::Root &&
-                    (topic[0] == "list" || topic[0] == "refresh" || topic[0] == "info")) {
-                    topic = CommandCatalog::inSection(topic, helpSection);
-                    helpSection = ShellSection::Root;
-                }
-                std::cout << CommandCatalog::help(topic, helpSection, true);
+                std::cout << CommandCatalog::help(topic, routingSection, true, args == Words{"commands"});
                 return 0;
+            });
+            continue;
+        }
+        bool authentication = args[0] == "login" || args[0] == "logout";
+        if (authentication) {
+            cache.clear();
+            history.clear();
+        }
+        const auto scopeError = CommandCatalog::validateSectionVerb(args, routingSection);
+        if (!scopeError.empty()) {
+            executeCommand({"invalid"}, settings, perCommand, [&] {
+                Error::show(scopeError);
+                return 2;
             });
             continue;
         }
@@ -178,7 +199,8 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
                 if (args[0] == "enter") {
                     section = args[1] == "vm"    ? ShellSection::Vm
                               : args[1] == "vdi" ? ShellSection::Vdi
-                                                 : ShellSection::Template;
+                              : args[1] == "template" ? ShellSection::Template
+                                                      : ShellSection::Setting;
                 } else if (args[0] == "end")
                     section = ShellSection::Root;
                 else if (args[0] == "quit")
@@ -199,32 +221,8 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
             });
             continue;
         }
-        if (args[0] == "do" && args.size() == 1) {
-            Error::show(Error::doUsage(), std::cout);
-            continue;
-        }
-        const auto verbError = CommandCatalog::validateSectionVerb(args, section);
-        if (!verbError.empty()) {
-            executeCommand({"invalid"}, settings, perCommand, [&] {
-                Error::show(verbError);
-                return 2;
-            });
-            continue;
-        }
-        args = CommandCatalog::inSection(args, section);
-        // `do` may carry its own prefix flags. Resolve them before deciding
-        // history/authentication policy, not only inside the execution engine.
-        if (!parseGlobalOptions(args, perCommand) || args.empty()) {
-            executeCommand(args, settings, perCommand);
-            continue;
-        }
-        // Section verbs must be exact: 'stpo' must not become a VM name.
-        perCommand.exactCommand = !rootCommand;
-        bool authentication = args[0] == "login" || args[0] == "logout";
-        if (authentication) {
-            cache.clear();
-            history.clear();
-        }
+        args = CommandCatalog::inSection(args, routingSection);
+        perCommand.exactCommand = true;
         CommandOutcome outcome;
         int code = executeCommand(args, settings, perCommand, {}, &outcome);
         needsLogin = outcome.authenticationRequired || (args[0] == "logout" && code == 0);

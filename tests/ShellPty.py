@@ -46,6 +46,8 @@ if sys.argv[2]=='objects':
         print('<pvm_desktop_obj><uuid>77777777-1111-1111-1111-111111111111</uuid><name>Desk One</name><type>pvm_desktop_lite_virtual_desktop</type></pvm_desktop_obj>')
     elif 'pvm_desktop_template' in sys.argv[3]:
         print('<pvm_desktop_obj><uuid>88888888-1111-1111-1111-111111111111</uuid><name>Template One</name><type>pvm_desktop_template</type></pvm_desktop_obj>')
+if sys.argv[2]=='objects':
+    print('<sball-config><node><name>test-cluster</name><id>test-node</id></node></sball-config>')
 print('</response>')
 '''
 ENABLE=b'\x1b[?2004h'
@@ -189,7 +191,7 @@ class ShellTests(unittest.TestCase):
         t.command('stop ?','pce(vm)> ')
         t.command('end')
         t.command('enter vdi','pce(vdi)> ')
-        t.command('enter template','pce(vdi/template)> ')
+        t.command('enter template','pce(template)> ')
         t.command('exit','pce(vdi)> ')
         t.command('end')
         self.assertEqual(self.calls(),[])
@@ -230,16 +232,15 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(self.calls(),[])
 
     def test_history_failed_backend_confirmation_and_section_commands(self):
-        t=self.start(); self.mode.write_text('error')
-        t.command('vms'); self.mode.write_text('ok')
-        t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','pce(vm)> '); self.mode.write_text('error')
+        self.assertIn('Error:',t.command('list','pce(vm)> ')); self.mode.write_text('ok')
         t.command('stpo 1','pce(vm)> ')
         t.send('stop 1\r'); t.expect('[y/N] '); t.send('n\n'); t.prompt('pce(vm)> ')
         count=len(self.all_calls())
         t.send('\x1b[A'); t.expect('pce(vm)> stop 1')
         t.send('\x03'); t.prompt('pce(vm)> ')
         out=t.command('history','pce(vm)> ')
-        for i,line in enumerate(['vms','enter vm','stpo 1','stop 1','history'],1):
+        for i,line in enumerate(['enter vm','list','stpo 1','stop 1','history'],1):
             self.assertIn(f'{i}  {line}\r\n',out)
         self.assertNotRegex(out,r'(?m)^\d+  n\r?$')
         self.assertEqual(len(self.all_calls()),count) # recall cannot run a power action
@@ -381,11 +382,11 @@ class ShellTests(unittest.TestCase):
         t.send('info Desk\t'); t.expect('"Desk One"')
         self.assertEqual(len(self.calls()),count)
         t.send('\x03'); t.prompt('pce(vdi)> ')
-        t.command('enter template','pce(vdi/template)> ')
+        t.command('enter template','pce(template)> ')
         t.send('info Temp\t'); t.expect('"Template One"')
         self.assertEqual(len(self.calls()),count)
-        t.send('\x03'); t.prompt('pce(vdi/template)> ')
-        out=t.command('cache status','pce(vdi/template)> ')
+        t.send('\x03'); t.prompt('pce(template)> ')
+        out=t.command('cache status','pce(template)> ')
         self.assertIn('VM: 5 suggestions',out)
 
     def test_option_completion_and_no_log_override(self):
@@ -423,10 +424,11 @@ class ShellTests(unittest.TestCase):
         t.send('\x03'); t.prompt('pce(vm)> ')
 
     def test_hangup_during_backend_cancels_children(self):
-        t=self.start(); self.mode.write_text('slow')
-        t.send('vms\r')
+        t=self.start(); t.command('enter vm','pce(vm)> '); self.mode.write_text('slow')
+        t.send('list\r')
         deadline=time.monotonic()+2
         while not self.calls() and time.monotonic()<deadline: time.sleep(.01)
+        self.assertTrue(self.calls(), 'backend did not start')
         os.kill(t.pid,signal.SIGHUP)
         self.assertEqual(t.finish(),129)
 
@@ -518,13 +520,13 @@ class ShellTests(unittest.TestCase):
         t=self.start(); t.command('enter vm','pce(vm)> ')
         start=len(t.all)
         notice='Unknown command. Nothing executed; use the full command or Tab.'
-        t.send('cluster\t'); t.expect(notice); t.expect('pce(vm)> cluster')
+        t.send('zzzzzzz\t'); t.expect(notice); t.expect('pce(vm)> zzzzzzz')
         self.assertEqual(self.completion_screen(t,start),
-                         ['pce(vm)> cluster',notice,'pce(vm)> cluster'])
+                         ['pce(vm)> zzzzzzz',notice,'pce(vm)> zzzzzzz'])
         # Editing the new prompt cannot erase the old input/notice.
         t.send('x\x7f\x03'); t.prompt('pce(vm)> ')
         self.assertEqual(self.completion_screen(t,start)[:3],
-                         ['pce(vm)> cluster',notice,'pce(vm)> cluster'])
+                         ['pce(vm)> zzzzzzz',notice,'pce(vm)> zzzzzzz'])
         self.assertEqual(len(self.all_calls()),1) # startup only; Tab never fetches
         # The visual copy was not submitted to history: Up still recalls enter vm.
         t.send('\x1b[A'); t.expect('pce(vm)> enter vm')
@@ -606,28 +608,30 @@ class ShellTests(unittest.TestCase):
 
     def test_typos_across_levels_options_aliases_and_config(self):
         t=self.start()
-        for line,hint in [('vm stpo','stop'),('vdi template strta 1','start'),
-                          ('vm stop 1 --yse','--yes'),('--debgu version','--debug'),
-                          ('config set logging.levle debug','logging.level'),
-                          ('config set logging.level debgu','debug'),('vm-stauts','vm-status')]:
-            out=t.command(line)
+        for section,line,hint in [('vm','stpo','stop'),('template','strta 1','start'),
+                                 ('vm','stop 1 --yse','--yes'),('vm','--debgu version','--debug'),
+                                 ('setting','config set logging.levle debug','logging.level'),
+                                 ('setting','config set logging.level debgu','debug'),
+                                 ('setting','logs level debgu','debug'),('vm','vm-stauts','vm-status')]:
+            prompt=f'pce({section})> '
+            t.command('enter '+section,prompt)
+            out=t.command(line,prompt)
             self.assertIn('Candidates:',out)
             self.assertIn(hint,out)
-        t.command('enter vm','pce(vm)> ')
         self.assertIn('enter',t.command('entet vdi','pce(vm)> '))
         self.assertEqual(len(self.all_calls()),1)
 
     def test_expiry_at_mutation_never_replays_action(self):
-        t=self.start(); self.mode.write_text('expired_action')
-        t.send('vm stop 1 --yes\r'); t.expect('Username: ')
+        t=self.start(); t.command('enter vm','pce(vm)> '); self.mode.write_text('expired_action')
+        t.send('stop 1 --yes\r'); t.expect('Username: ')
         actions=[c for c in self.calls() if c['module']=='vm']
         self.assertEqual(len(actions),1)
         self.mode.write_text('ok'); self.authenticate(t)
         self.assertEqual([c for c in self.calls() if c['module']=='vm'],actions)
 
     def test_backend_command_failure_does_not_logout(self):
-        t=self.start(); self.mode.write_text('error')
-        self.assertIn('Error:',t.command('vms'))
+        t=self.start(); t.command('enter vm','pce(vm)> '); self.mode.write_text('error')
+        self.assertIn('Error:',t.command('list','pce(vm)> '))
         self.assertEqual(self.token.read_text(),'TOKEN_SECRET')
         self.assertFalse(any(c['operation']=='login' for c in self.calls()))
 
@@ -658,12 +662,107 @@ class ShellTests(unittest.TestCase):
         t=self.start(); t.command('enter vm','pce(vm)> ')
         t.send('do --debug ver\t\t\r')
         self.assertIn('pce 1.0.0',t.prompt('pce(vm)> '))
-        t.command('end')
-        t.send('vm-inf\t1\r'); self.assertIn('VM #1',t.prompt())
+        t.send('vm-inf\t1\r'); self.assertIn('VM #1',t.prompt('pce(vm)> '))
         t.send('do --debug logout\r'); t.expect('Username: ')
         self.authenticate(t)
         t.send('\x1b[A\r'); t.prompt()
         self.assertEqual(sum(c['operation']=='login' for c in self.calls()),1)
+
+    def test_public_commands_work_directly_in_every_section(self):
+        t=self.start()
+        for section in ['vm','vdi','template','setting']:
+            prompt=f'pce({section})> '
+            t.command('enter '+section,prompt)
+            before=len(self.calls())
+            self.assertIn('pce 1.0.0',t.command('version',prompt))
+            self.assertIn('logging.level=',t.command('logs status',prompt))
+            self.assertIn('logging.directory=',t.command('config show',prompt))
+            self.assertIn('Template:',t.command('cache status',prompt))
+            self.assertIn('history',t.command('history',prompt))
+            self.assertEqual(len(self.calls()),before)
+            self.assertIn('test-cluster',t.command('cluster',prompt))
+            t.command('whoami',prompt)
+            self.assertEqual(len(self.all_calls()),1+2*(['vm','vdi','template','setting'].index(section)+1))
+        t.command('exit') # Setting exits to root, not Template/VDI.
+
+    def test_scope_denials_never_reach_backend_or_change_settings(self):
+        t=self.start(); original=self.config.read_bytes()
+        for section in [None,'vm','vdi','template','setting']:
+            prompt='pce> ' if section is None else f'pce({section})> '
+            if section: t.command('enter '+section,prompt)
+            cases=[('vm stop 1 --yes','vm'),('vms','vm'),('vm-info 1','vm'),
+                   ('vdis','vdi'),('vdi template','template'),('refresh vm','vm'),
+                   ('logs enable','setting'),('logs disable','setting'),
+                   ('logs level debug','setting'),('config set logging.level debug','setting')]
+            for command,required in cases:
+                if section != required:
+                    out=t.command('--no-log '+command,prompt)
+                    self.assertIn('Use: enter '+required,out)
+                    self.assertIn('Nothing executed',out)
+                # do is Public-only even when already inside the required section.
+                out=t.command('do --no-log '+command,prompt)
+                self.assertIn('Use: enter '+required,out)
+            self.assertEqual(self.config.read_bytes(),original)
+            self.assertEqual(self.calls(),[])
+
+    def test_categorized_help_and_cross_section_help_are_read_only(self):
+        t=self.start(); original=self.config.read_bytes()
+        out=t.command('help')
+        self.assertIn('PUBLIC COMMANDS',out)
+        self.assertNotIn('Power\r\n',out)
+        self.assertNotIn('  logs enable',out)
+        self.assertIn('List all commands grouped by category',t.command('commands ?'))
+        out=t.command('commands')
+        for title in ['PUBLIC','VM','VDI','TEMPLATE','SETTING']:
+            self.assertEqual(out.count(title+' COMMANDS'),1)
+        self.assertIn('logs level <info|debug>',out)
+        t.command('enter vm','pce(vm)> ')
+        out=t.command('help','pce(vm)> ')
+        self.assertIn('VM COMMANDS',out)
+        self.assertIn('PUBLIC COMMANDS',out)
+        self.assertNotIn('SETTING COMMANDS',out)
+        for command in ['help logs level','logs level ?','logs level debug ?',
+                        'help config set','help vdi template','help setting-unknown']:
+            out=t.command(command,'pce(vm)> ')
+            if 'unknown' in command: self.assertIn('No matching command help',out)
+            else: self.assertTrue('SETTING COMMANDS' in out or 'TEMPLATE COMMANDS' in out)
+        self.assertEqual(self.config.read_bytes(),original)
+        self.assertEqual(self.calls(),[])
+
+    def test_setting_level_persists_without_implicitly_enabling_logging(self):
+        t=self.start(); t.command('enter setting','pce(setting)> ')
+        self.assertIn('disabled',t.command('logs disable','pce(setting)> '))
+        self.assertIn('saved',t.command('logs level debug','pce(setting)> '))
+        status=t.command('logs status','pce(setting)> ')
+        self.assertIn('logging.enabled=false',status)
+        self.assertIn('logging.level=debug',status)
+        saved=self.config.read_bytes()
+        self.assertIn('Candidates:',t.command('logs level debgu','pce(setting)> '))
+        t.command('logs level error','pce(setting)> ')
+        t.command('logs level debug extra','pce(setting)> ')
+        self.assertEqual(self.config.read_bytes(),saved)
+        self.assertIn('saved',t.command('logs level info','pce(setting)> '))
+        self.assertIn('logging.level=info',t.command('config show','pce(setting)> '))
+        t.command('logs enable','pce(setting)> ')
+        t.command('config set logging.level debug','pce(setting)> ')
+        t.command('end')
+        self.assertIn('logging.level=debug',t.command('logs status'))
+        self.assertEqual(self.calls(),[])
+        t.send('quit\r'); self.assertEqual(t.finish(),0); t.close(); self.t=None
+        t=self.start()
+        self.assertIn('logging.level=debug',t.command('logs status'))
+
+    def test_setting_tab_and_public_tab_do_not_query_backend(self):
+        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t.send('clu\t\t'); t.expect('Command complete. Press Enter to execute.')
+        t.send('\x03'); t.prompt('pce(vm)> ')
+        t.send('logs level \t'); t.expect('Use: enter setting')
+        t.send('\x03'); t.prompt('pce(vm)> ')
+        t.command('enter setting','pce(setting)> ')
+        t.send('logs level \t'); t.expect('  debug'); t.expect('  info')
+        t.send('de\t\r'); self.assertIn('saved',t.prompt('pce(setting)> '))
+        self.assertIn('logging.level=debug',self.config.read_text())
+        self.assertEqual(self.calls(),[])
 
     def test_sigterm_restores_terminal(self):
         t=self.start()
