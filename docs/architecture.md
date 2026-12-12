@@ -63,13 +63,17 @@ this document is organised around it.
 
 **In scope**
 
-- Process entry, option parsing, and the two frontends (one-shot CLI, interactive shell).
-- The command catalog: what commands exist, where they are legal, how they are validated.
+- Process entry, option parsing, and the two frontends (one-shot CLI,
+  interactive shell).
+- The command catalog: what commands exist, where they are legal, how they are
+  validated.
 - Authentication, token storage, session expiry, and re-authentication.
-- Backend access: process spawning, bounded query concurrency, cancellation, XML acceptance.
+- Backend access: process spawning, bounded query concurrency,
+  cancellation, XML acceptance.
 - Target resolution (row number / UUID / name) and the power-action pipeline.
 - Output formats, exit codes, logging, configuration, and error wording.
-- Security posture, resource budgets, extension recipes, and an operator runbook.
+- Security posture, resource budgets, extension recipes, and an operator
+  runbook.
 
 **Out of scope** (documented as deliberate non-goals in §19)
 
@@ -102,7 +106,7 @@ operator's session token on each call.
 
 Two frontends share one engine:
 
-- **One-shot mode** — `pce vm stop 3 --yes`. Used by scripts, cron jobs and CI.
+- **One-shot mode** — `pce vm stop 3 --yes`. Used by scripts, cron and CI.
   Reads arguments, executes once, exits with a meaningful status code.
 - **Interactive shell** — `pce` on a TTY, or `pce shell`. A sectioned REPL
   (`public`, `vm`, `vdi`, `template`, `setting`) with Tab completion,
@@ -111,32 +115,33 @@ Two frontends share one engine:
 ### 2.2 Context diagram
 
 ```text
-                        +---------------------------+
-                        |   Operator / automation   |
-                        |  (terminal, script, CI)   |
-                        +------------+--------------+
-                                     |
-                        argv, stdin  |  stdout, stderr, exit code
-                                     v
-                  +------------------+-------------------+
-                  |          pce  (this project)         |
-                  |   C++17, one binary, zero runtime    |
-                  |   dependencies (editor is vendored)  |
-                  +---+--------------+---------------+---+
-                      |              |               |
-          fork/exec   |     read/write              read/write
-                      v              v               v
-              +-------+------+  +----+---------+  +--+------------------+
-              |    sbell     |  | $HOME/.config|  | /etc/pce/config     |
-              |  (external   |  |   /pce/token |  | /var/log/pce/*.log  |
-              |   binary)    |  +--------------+  +---------------------+
-              +-------+------+
-                      |
-                      v
-              +-------+-------------------------------------+
-              |  PVM / sbell backend (vendor platform)       |
-              |  users, VMs, desktops, templates, cluster    |
-              +---------------------------------------------+
+                +---------------------------------+
+                |      Operator / automation      |
+                |      (terminal, script, CI)     |
+                +---------------------------------+
+            argv, stdin          |                stdout, stderr,
+                                 v                exit code
+                +---------------------------------+
+                |       pce  (this project)       |
+                |        C++17, one binary        |
+                |         no runtime deps         |
+                |       (editor is vendored)      |
+                +----------------+----------------+
+                                 |
+         +-----------------------+---------------------+
+         |                       |                     |
+         v                       v                     v
+ +-----------------+   +-------------------+ +-------------------+
+ |      sbell      |   |   $HOME/.config   | |  /etc/pce/config  |
+ |    (external)   |   |     pce/token     | |   /var/log/pce/   |
+ |      binary     |   +-------------------+ |    *.log files    |
+ +-------+---------+                         +-------------------+
+         |
+         v
+ +-----------------+
+ |   PVM backend   |
+ |     (vendor)    |
+ +-----------------+
 ```
 
 PCE holds **no** state of its own between invocations other than the session
@@ -195,8 +200,10 @@ pce help                  # full command listing
 
 Three rules that prevent most first-day confusion:
 
-1. **Global options come before the command.** `pce --debug vms`, never `pce vms --debug`.
-2. **`sbell` must be on `PATH`** and the account must already exist on the platform.
+1. **Global options come before the command.** `pce --debug vms`, never
+   `pce vms --debug`.
+2. **`sbell` must be on `PATH`** and the account must already exist on the
+   platform.
 3. **Logging failures never block work.** If `/var/log/pce` is not
    provisioned, you get one warning per invocation and the command still
    runs (§11.2).
@@ -207,21 +214,21 @@ Three rules that prevent most first-day confusion:
 
 ```text
 PVM_Control_Engine/
-├── CMakeLists.txt              one library (pvm_core) + pce + tests
-├── include/pvm/                public headers, mirroring src/
-│   ├── cli/                    engine, catalog, one class per command
-│   ├── shell/                  REPL, line editor, history, completion cache
-│   ├── core/                   records, XML, formatting, errors, resolver
-│   ├── sbell/                  backend client, process runner, queries
-│   ├── auth/                   login + token store
-│   ├── services/               shared power-action pipeline
-│   └── logging/                logger and configuration
-├── src/                        implementations (46 translation units)
-├── tests/                      6 C++ suites, 6 Python suites, fixtures,
-│                               3 benchmarks
-├── third_party/linenoise/      pinned editor, BSD-2-Clause, local patches
-├── scripts/setup-logging.sh    privileged, idempotent host provisioning
-└── docs/                       this handbook + 5 focused topic notes
+|-- CMakeLists.txt              one library (pvm_core) + pce + tests
+|-- include/pvm/                public headers, mirroring src/
+|   |-- cli/                    engine, catalog, one class per command
+|   |-- shell/                  REPL, line editor, history, completion cache
+|   |-- core/                   records, XML, formatting, errors, resolver
+|   |-- sbell/                  backend client, process runner, queries
+|   |-- auth/                   login + token store
+|   |-- services/               shared power-action pipeline
+|   `-- logging/                logger and configuration
+|-- src/                        implementations (46 translation units)
+|-- tests/                      6 C++ suites, 6 Python suites, fixtures,
+|                               3 benchmarks
+|-- third_party/linenoise/      pinned editor, BSD-2-Clause, local patches
+|-- scripts/setup-logging.sh    privileged, idempotent host provisioning
+`-- docs/                       this handbook + 5 focused topic notes
 ```
 
 ### 4.1 Module responsibilities
@@ -262,20 +269,20 @@ the source.
    kernel execve("pce")
             |
             v
-   +----------------------------------------------------+
+   +-----------------------------------------------------+
    | src/main.cpp :: main(argc, argv)                    |
    |   try { return pvm::runApplication(argc, argv); }   |
-   |   catch (std::exception& e) {                       |
+   |   catch (any std::exception) {                      |
    |       Error::showException(e);     --> stderr       |
    |       return 1;                                     |
    |   }                                                 |
-   +------------------------+---------------------------+
+   +------------------------+----------------------------+
                             |
                             v
-   +----------------------------------------------------+
+   +-----------------------------------------------------+
    | cli/Application.cpp :: runApplication()             |
    |  (the only place that chooses a frontend)           |
-   +----------------------------------------------------+
+   +-----------------------------------------------------+
 ```
 
 `main()` intentionally contains no logic beyond the last-resort exception
@@ -307,11 +314,11 @@ zero exit status.
         |
         +-- no -----------------------------> executeCommand(original)
         |
-        +-- yes --> isatty(STDIN) && isatty(STDOUT) ?
+        +-- yes --> both stdin and stdout are TTYs ?
                      |
                      +-- yes --------------> InteractiveShell::run(options)
                      |
-                     +-- no, requestedShell -> executeCommand({"shell"},…,
+                     +-- no, requestedShell -> executeCommand({"shell"}, ...,
                      |                         "requires terminal", exit 2)
                      |
                      +-- no, empty argv ----> executeCommand(original)
@@ -339,57 +346,57 @@ invocation, one log `run_id`, one exit code.
 
 ```text
  executeCommand(originalArgs, settings, defaults, local, outcome)
- │
- │ 0. *outcome = {}                     (reset structured result)
- │    options = defaults; copy the prefix options again
- │    (so a session default can be overridden per command)
- │
- │ 1. NORMALISE                         CommandCatalog::normalize()
- │    - apply aliases (vm-status -> vm status, vm-info -> vm info)
- │    - -h/--help/?  -> help     -V/--version -> version
- │    - shorthand: "vm X" in {info,status,<verb>}? -> "vm info X"
- │                 "vdi X"                        -> "vdi status X"
- │                 "vdi template X"               -> "vdi template info X"
- │    (skipped when exactCommand is set: the shell already resolved scope)
- │
- │ 2. LOGGER INIT                       prepareLogger()
- │    load /etc/pce/config -> apply --no-log / --debug -> Logger::initialize
- │    config unreadable => logging off for this run + ONE stderr warning
- │    open log span "command" (INFO) with command label, version, concurrency
- │
- │ 3. VALIDATE                          CommandCatalog::validate()
- │    arity, allowed flags, enum values, shell-only commands
- │    failure => Error::show(...) and exit 2, backend never contacted
- │
- │ 4. ROUTE (first match wins)
- │    ┌──────────────────────────────────────────────────────────────┐
- │    │ local callback (shell: navigation etc.) -> local()           │
- │    │ help            -> HelpCommand / CommandCatalog::help        │
- │    │ logs | config   -> LoggingCommand::run                       │
- │    │ logout          -> clear inventory + TokenStore::clear       │
- │    │ refresh         -> scope fetch, no table (interactive only)  │
- │    │ shell           -> "already active", exit 2                  │
- │    │ otherwise       -> CliApp::run(...)                          │
- │    └──────────────────────────────────────────────────────────────┘
- │
- │ 5. CliApp::run  (one-shot dispatch)
- │    expand aliases again (idempotent) -> built-ins -> SbellCommands::exists?
- │    SbellCommands::create(name, client, args)
- │    NOTE: the token is loaded *here*, at the last responsible moment
- │
- │ 6. COMMAND EXECUTES                 (see §8 and §9)
- │    inventory fetch -> parse -> resolve -> format  |  act
- │
- │ 7. OUTCOME MAPPING (typed catch blocks, in this order)
- │    ProcessInterrupted -> 128 + signal   (outcome logged "cancelled")
- │    ActionCancelled    -> 1              ("cancelled")
- │    TokenUnavailable   -> 1              (shell: "Authentication required.")
- │    SessionExpired     -> 1              (shell: request re-login)
- │    BackendFailure     -> 1              (raw backend payload shown)
- │    std::exception     -> 1
- │    success            -> 0   or  command-specific 1 (e.g. logs status)
- │
- │ 8. command.finish(outcome, exit_code); Logger::close()
+ |
+ | 0. *outcome = {}                     (reset structured result)
+ |    options = defaults; copy the prefix options again
+ |    (so a session default can be overridden per command)
+ |
+ | 1. NORMALISE                         CommandCatalog::normalize()
+ |    - apply aliases (vm-status -> vm status, vm-info -> vm info)
+ |    - -h/--help/?  -> help     -V/--version -> version
+ |    - shorthand: "vm X" in {info,status,<verb>}? -> "vm info X"
+ |                 "vdi X"                        -> "vdi status X"
+ |                 "vdi template X"               -> "vdi template info X"
+ |    (skipped when exactCommand is set: the shell already resolved scope)
+ |
+ | 2. LOGGER INIT                       prepareLogger()
+ |    load /etc/pce/config -> apply --no-log / --debug -> Logger::initialize
+ |    config unreadable => logging off for this run + ONE stderr warning
+ |    open log span "command" (INFO) with command label, version, concurrency
+ |
+ | 3. VALIDATE                          CommandCatalog::validate()
+ |    arity, allowed flags, enum values, shell-only commands
+ |    failure => Error::show(...) and exit 2, backend never contacted
+ |
+ | 4. ROUTE (first match wins)
+ |    +--------------------------------------------------------------+
+ |    | local callback (shell: navigation etc.) -> local()           |
+ |    | help            -> HelpCommand / CommandCatalog::help        |
+ |    | logs | config   -> LoggingCommand::run                       |
+ |    | logout          -> clear inventory + TokenStore::clear       |
+ |    | refresh         -> scope fetch, no table (interactive only)  |
+ |    | shell           -> "already active", exit 2                  |
+ |    | otherwise       -> CliApp::run(...)                          |
+ |    +--------------------------------------------------------------+
+ |
+ | 5. CliApp::run  (one-shot dispatch)
+ |    expand aliases again (idempotent) -> built-ins -> SbellCommands::exists?
+ |    SbellCommands::create(name, client, args)
+ |    NOTE: the token is loaded *here*, at the last responsible moment
+ |
+ | 6. COMMAND EXECUTES                 (see 8 and 9)
+ |    inventory fetch -> parse -> resolve -> format  |  act
+ |
+ | 7. OUTCOME MAPPING (typed catch blocks, in this order)
+ |    ProcessInterrupted -> 128 + signal   (outcome logged "cancelled")
+ |    ActionCancelled    -> 1              ("cancelled")
+ |    TokenUnavailable   -> 1              (shell: "Authentication required.")
+ |    SessionExpired     -> 1              (shell: request re-login)
+ |    BackendFailure     -> 1              (raw backend payload shown)
+ |    std::exception     -> 1
+ |    success            -> 0   or  command-specific 1 (e.g. logs status)
+ |
+ | 8. command.finish(outcome, exit_code); Logger::close()
  v
  exit code returned to main()
 ```
@@ -551,15 +558,15 @@ backend, and never prints. That is what makes it safe to call from Tab.
 ```text
 validate(args, shell):
   walk tokens, maintaining `path`
-   ┌ token is a legitimate child of `path` in the catalog? -> extend path
-   ├ spec at `path` accepts positional args (maxArgs > 0)?  -> stop walking
-   └ otherwise -> classify the mismatch:
+   * token is a legitimate child of `path` in the catalog? -> extend path
+   * spec at `path` accepts positional args (maxArgs > 0)?  -> stop walking
+   * otherwise -> classify the mismatch:
         leading '-' at root  -> Unknown option  (+ flag candidates)
         at root              -> Unknown command (+ aliases + candidates)
         deep in the path     -> Unknown command (+ candidates)
   then:
     no spec, or incomplete path        -> Incomplete command
-    shellOnly && !shell                -> Requires interactive shell
+    shellOnly and not shell            -> Requires interactive shell
     power verb: exactly 1 target, <=1 flag, flags only --yes/-y
     logs level: value must be info|debug
     config set (shell): key must be a known key; enum values checked
@@ -628,7 +635,7 @@ no long-lived session object, no refresh token and no background renewal.
         |
         |  parse <status>; token is the content of <description>
         v
-   TokenStore::save(token)   atomic, 0600, private directory (§7.3)
+   TokenStore::save(token)   atomic, 0600, private directory (7.3)
         |
         v
    "Login successful"      exit 0
@@ -735,7 +742,7 @@ anywhere else is a defect.
 Process::run(argv)  ==  Process::runBatch({argv}, 1)
 
 runBatch(commands, limit, onStarted, onFinished):
-  install SIGINT/SIGTERM/SIGHUP handlers  (flag only — no I/O in the handler)
+  install SIGINT/SIGTERM/SIGHUP handlers  (flag only, no I/O inside)
   while completed < total:
       while running < limit and queue not empty:
           cancelled?  -> throw ProcessInterrupted
@@ -874,14 +881,14 @@ Any command that names one object accepts the same three shapes, resolved in
 this fixed order:
 
 ```text
-  1. ROW NUMBER      all digits, ≤18 digits, 1..N of the current listing
-  2. UUID            full UUID (case-insensitive), then a prefix of ≥8 chars
+  1. ROW NUMBER      digits only, 1..N of the current listing
+  2. UUID            full UUID (case-insensitive), or a prefix of 8+ chars
   3. NAME            exact match, then case-insensitive match
 
   Ambiguous match  -> error listing every candidate (#, name, UUID)
                       "Use the row number or the full UUID."
   No match         -> "No <noun> matches '<id>'." + hint to list
-  Out of range     -> "No <noun> with number <id> (available: 1..N). …"
+  Out of range     -> "No <noun> with number <id> (available: 1..N)."
 ```
 
 Notes that prevent surprises:
@@ -898,21 +905,24 @@ Notes that prevent surprises:
 ### 9.2 Scoped versus global resolution
 
 ```text
-  id given to `vm stop` / `vdi stop` / `vdi template stop`
-            |
-            v
-  usesGlobalSearch(id)?   not a row number
-                          and looks like a UUID (>= 8 hex/- chars)
-            |
-      +-----+-----+
-      | no        | yes
-      v           v
-        scoped resolve:   global search: own family first, then the
-        own family only;  other families (UUIDs are unique across
-        row number,       families). No match anywhere -> fall
-        exact or          back to the scoped resolve, so a name
-        case-insensitive  that looks like a UUID still works and
-        name              the error stays family-specific.
+  an id given to vm stop / vdi stop / vdi template stop
+              |
+              v
+    looks like a UUID (8+ hex/dash) and not a row number?
+              |
+      +---------------+
+      |               |
+      no              yes
+      v               v
+      scoped resolve:      global search:
+      own family only.     own family first, then
+      Row number, exact    the other families; UUIDs
+      or case-insensitive   are unique across families.
+      name.                No match anywhere falls back
+                           to the scoped resolve, so a
+                           name that looks like a UUID
+                           still works, and the error
+                           stays family-specific.
 ```
 
 This is why `pce vm stop <desktop-uuid>` works, and why a name can never
@@ -938,32 +948,32 @@ target, even if the operator has just seen a table. Consequences:
 
 ```text
  VMActionCommand / VDIActionCommand / VDITemplateActionCommand
-        │
-        │ 1. fetch own family (batched for VDI/template)
-        │    failure payload -> carried forward, not swallowed
+        |
+        | 1. fetch own family (batched for VDI/template)
+        |    failure payload -> carried forward, not swallowed
         v
  PowerActionRunner::execute(own, fetchFailure, action, id, assumeYes)
-        │
-        │ 2. fetchFailure non-empty
-        │      -> throw BackendFailure(raw); no action attempted
-        │
-        │ 3. target resolution            ActionTargetResolver (§9.2)
-        │
-        │ 4. log "action" span at INFO: action, family, target_uuid,
-        │    confirmation mode
-        │
-        │ 5. confirm unless --yes
-        │    prompt: "<action> <Noun> #<n> '<name>'? [y/N] "
-        │      "y" / "yes" (trimmed, case-insensitive) -> proceed
-        │      anything else, EOF, Ctrl-C -> ActionCancelled
-        │                                 ("Action aborted.")
-        │
-        │ 6. ONE request:  sbell vm <action> <params> "$Token"
-        │      start  -> <vm_start> with host=auto, version pinning
-        │                off, exit_from_replicate=yes
-        │      others -> <vm_key>UUID</vm_key>
-        │
-        │ 7. response not success -> BackendFailure(powerRequestFailed(...))
+        |
+        | 2. fetchFailure non-empty
+        |      -> throw BackendFailure(raw); no action attempted
+        |
+        | 3. target resolution            ActionTargetResolver
+        |
+        | 4. log "action" span at INFO: action, family, target_uuid,
+        |    confirmation mode
+        |
+        | 5. confirm unless --yes
+        |    prompt: "<action> <Noun> #<n> '<name>'? [y/N] "
+        |      "y" / "yes" (trimmed, case-insensitive) -> proceed
+        |      anything else, EOF, Ctrl-C -> ActionCancelled
+        |                                 ("Action aborted.")
+        |
+        | 6. ONE request:  sbell vm <action> <params> "$Token"
+        |      start  -> <vm_start> with host=auto, version pinning
+        |                off, exit_from_replicate=yes
+        |      others -> <vm_key>UUID</vm_key>
+        |
+        | 7. response not success -> BackendFailure(powerRequestFailed(...))
         v
  "VM #1 'Oracle' - stop request succeeded (VM state not verified)"
 ```
@@ -998,7 +1008,8 @@ failure or is interrupted:
 - Ctrl-C during a request → children killed and reaped, exit `128+signal`
   (`130`), message `Interrupted while waiting for sbell; operation outcome
   may be unknown.`
-- `UnAuthorized` → the session was invalid; the mutation may still have landed.
+- `UnAuthorized` → the session was invalid; the mutation may still have
+  landed.
 - A missing `action.finished` log record after a crash means *unknown*, not
   *failed*.
 
@@ -1181,13 +1192,13 @@ fields are visibly truncated and the record carries
   "timestamp": "2026-12-12T11:22:04.417Z",
   "level": "INFO",
   "event": "action.finished",
-  "run_id": "0f3c…",
+  "run_id": "0f3c9d...",
   "pid": 4242,
   "uid": 1001,
   "euid": 1001,
   "span_id": 11,
   "parent_span_id": 3,
-  "session_id": "9ab1…",
+  "session_id": "9ab1f2..."
   "action": "stop",
   "family": "VM",
   "target_uuid": "11111111-1111-1111-1111-111111111111",
@@ -1261,31 +1272,31 @@ of silently getting something unexpected.
 
 ```text
  InteractiveShell::run(settings, options)
-   ├─ CommandHistory history; LineEditor editor(history);
-   ├─ CompletionCache cache
-   ├─ section = Root; options.shell = true
-   ├─ options.sessionId = Logger::makeId()          (groups the session)
-   ├─ options.inventory = &cache; options.prompts = &editor
-   ├─ revision = TokenStore::revision()
-   ├─ print banner (help / Tab / quit hints)
-   ├─ log "shell.started"
-   └─ loop:
-        ├─ token revision changed? -> clear cache+history, revalidate
-        ├─ verifyToken? -> one read-only `sbell user whoami`
-        │     Unauthorized -> needsLogin
-        │     other failure -> exit, token retained
-        ├─ needsLogin? -> login flow (username, hidden password, save token)
-        ├─ read line (prompt + completer)
-        ├─ record in history, parse, apply prefix options
-        ├─ help / ? / commands        -> render help, no execution
-        ├─ scope check (validateSectionVerb)
-        ├─ local control (enter/exit/end/quit/cache/history)
-        ├─ otherwise: translate section verb -> canonical,
-        │             exactCommand = true,
-        │             executeCommand(...) and observe outcome
-        └─ signal / auth bookkeeping, then next prompt
-   ├─ cache.clear()
-   └─ log "shell.finished"; return exit code
+   |- CommandHistory history; LineEditor editor(history);
+   |- CompletionCache cache
+   |- section = Root; options.shell = true
+   |- options.sessionId = Logger::makeId()          (groups the session)
+   |- options.inventory = cache; options.prompts = editor
+   |- revision = TokenStore::revision()
+   |- print banner (help / Tab / quit hints)
+   |- log "shell.started"
+   +- loop:
+        |- token revision changed? -> clear cache+history, revalidate
+        |- verifyToken? -> one read-only `sbell user whoami`
+        |     Unauthorized -> needsLogin
+        |     other failure -> exit, token retained
+        |- needsLogin? -> login flow (username, hidden password, save token)
+        |- read line (prompt + completer)
+        |- record in history, parse, apply prefix options
+        |- help / ? / commands        -> render help, no execution
+        |- scope check (validateSectionVerb)
+        |- local control (enter/exit/end/quit/cache/history)
+        |- otherwise: translate section verb -> canonical,
+        |             exactCommand = true,
+        |             executeCommand(...) and observe outcome
+        +- signal / auth bookkeeping, then next prompt
+   |- cache.clear()
+   +- log "shell.finished"; return exit code
 ```
 
 ### 12.3 Sections and routing
@@ -1359,13 +1370,13 @@ Tab is the only prefix-expansion mechanism, and it is strictly **local**.
 
 ```text
    Tab pressed with cursor at end of line
-        │
-        ├─ parse the line (partial mode); refuse if unsafe/incomplete
-        ├─ complete only the LAST token
-        ├─ one candidate            -> commit it into the buffer
-        ├─ several candidates       -> commit only their common prefix
-        │                              (never split a UTF-8 codepoint)
-        └─ no candidate             -> show a notice / menu, buffer untouched
+        |
+        |- parse the line (partial mode); refuse if unsafe/incomplete
+        |- complete only the LAST token
+        |- one candidate            -> commit it into the buffer
+        |- several candidates       -> commit only their common prefix
+        |                              (never split a UTF-8 codepoint)
+        +- no candidate             -> show a notice / menu, buffer untouched
 
    candidate sources, in order:
      flags (--debug/--no-log/--query-concurrency/--help/--version)
@@ -1451,13 +1462,13 @@ type. That rule is what allows wording to change safely.
 | Situation | Message | Exit |
 |---|---|---|
 | Unknown command | `Unknown command. Candidates: stop. Nothing executed; use the full command or Tab.` | 2 |
-| Ambiguous prefix | `Ambiguous command. Candidates: start status. Nothing executed; …` | 2 |
+| Ambiguous prefix | `Ambiguous command. Candidates: start status. Nothing executed; use the full command or Tab.` | 2 |
 | Wrong arity | `Usage: vm stop <number-\|uuid-\|name> [--yes]` (shown without the hyphens) | 2 |
 | Wrong section | `This command is available in the vm section. Use: enter vm. Nothing executed.` | 2 |
 | Shell-only command in CLI | `This command requires the interactive shell.` | 2 |
-| Unclosed quote | `Unclosed quote or trailing escape; nothing executed.` | 2 |
+| Unclosed quote (shell) | `Unclosed quote or trailing escape; nothing executed.` | 2 |
 | Shell metacharacter | `Shell operators are not supported. Quote literal names containing special characters.` | 2 |
-| Oversized input | `Input exceeds 4096 bytes; nothing executed.` | 2 |
+| Oversized input (shell) | `Input exceeds 4096 bytes; nothing executed.` | 2 |
 | Not logged in | `Not logged in. Please run 'pce login <username>' first.` | 1 |
 | Expired session | `UnAuthorized. Please run 'pce login <username>' first.` | 1 |
 | Backend error payload | `Error: <response>…</response>` (verbatim) | 1 |
@@ -1465,6 +1476,14 @@ type. That rule is what allows wording to change safely.
 | Declined confirmation | `Error: Action aborted.` | 1 |
 | Interrupted | `Error: Interrupted while waiting for sbell; operation outcome may be unknown.` | 130/143/129 |
 | Logging not provisioned | `Warning: PCE logging unavailable; continuing without logs. Run 'pce logs status'.` | unaffected |
+
+The last three input-parser diagnostics belong to the interactive shell, the
+only component that splits a line into words. `argv` arriving from a script
+or cron job is already split by the caller and is never re-parsed, so a quote
+or a `;` in an argument is ordinary data there; an over-long argv simply
+fails lookup and reports `Unknown command`. Every caller-visible string in
+this table is a named function in `src/core/Error.cpp`; adding one there and
+here is the whole change (section 13.4).
 
 ### 13.4 The rule for new code
 
@@ -1601,7 +1620,8 @@ pce(vm)> info "Database Server"
  4  shell                         cache.clear(); history.clear();
                                    section = Root
  5  shell                         "Authentication required."
- 6  shell                         "Login required. Ctrl-C or Ctrl-D cancels…"
+ 6  shell                         "Login required. Ctrl-C or Ctrl-D
+                                   cancels and exits the shell."
  7  operator: <username> / password   LoginCommand -> TokenStore::save
  8  shell                         resumes at "pce> "; `list` was NOT replayed
 ```
@@ -1683,7 +1703,8 @@ Rules to keep the architecture intact:
 - **Never** put XML parsing, process spawning or prompting into a command
   class; call `ObjectsQuery`, `VdiQuery`, `SbellClient`, `Process` or a
   service.
-- **Never** print from a query, a builder or a service. Return a string or throw.
+- **Never** print from a query, a builder or a service. Return a string or
+  throw.
 - **Never** add a second source of truth for command names, flags, help text
   or completion candidates. The catalog is that source.
 - **Never** fetch inventory from a completion callback.
@@ -1702,7 +1723,7 @@ validation accepts them.
 ### 16.3 Add a section-local verb
 
 Add the local spelling to the `shellPaths` vector of the existing catalog
-row (`local = {{"list"}}` in the `add(...)` call). Translation to the
+row (`local = { {"list"} }` in the `add(...)` call). Translation to the
 canonical path is automatic; no new handler and no new validation rule are
 needed.
 
@@ -1726,7 +1747,8 @@ query, a timer or a filesystem read to the completion path.
 
 ```bash
 # 1. Build and test
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
 ctest --test-dir build --output-on-failure
 
 # 2. Install binary, docs, and the provisioning script
@@ -1752,7 +1774,8 @@ low.
 pce logs status          # directory ready? managed bytes within budget?
 pce config show          # enabled, level, path, budget
 pce cluster              # node state, release, load, memory, root disk free
-id manage && ls -ld /var/log/pce   # group membership and mode 2770
+id manage                          # group membership
+ls -ld /var/log/pce                # directory mode must be 2770
 ```
 
 ### 17.3 Troubleshooting matrix
@@ -2060,7 +2083,7 @@ no generated images and no external links that matter for rendering. For a
 professional PDF:
 
 ```bash
-# Option 1 — Pandoc + LaTeX (best typography, real TOC)
+# Option 1 - Pandoc + LaTeX (best typography, real TOC)
 pandoc docs/architecture.md \
   -o pce-architecture.pdf \
   --pdf-engine=xelatex \
@@ -2070,7 +2093,7 @@ pandoc docs/architecture.md \
   -V fontsize=10pt \
   -V colorlinks=true
 
-# Option 2 — Pandoc + HTML intermediate (no LaTeX install needed)
+# Option 2 - Pandoc + HTML intermediate (no LaTeX install needed)
 pandoc docs/architecture.md -s --toc -f gfm -t html5 \
   -c https://cdn.jsdelivr.net/npm/github-markdown-css@5/github-markdown.css \
   -o /tmp/pce-architecture.html
@@ -2079,15 +2102,25 @@ pandoc docs/architecture.md -s --toc -f gfm -t html5 \
 
 Practical notes:
 
-- **Page size:** A4 or Letter both work; diagrams are ≤ 78 columns so they fit
-  without horizontal overflow at 9–10 pt monospace.
-- **Fonts:** use a monospace font with box-drawing glyphs (`│ ├ └ + - >`) —
-  DejaVu Sans Mono and JetBrains Mono both render the diagrams cleanly.
+- **Page size:** A4 or Letter both work; diagrams are at most 78 columns so
+  they fit without horizontal overflow at 9–10 pt monospace.
+- **Fonts:** diagrams are drawn with plain ASCII characters only, so they
+  need no special glyph coverage; DejaVu Sans Mono and JetBrains Mono both
+  work. No code block contains a character outside ASCII, so no fallback font
+  is ever triggered and no glyph can render as a missing box.
 - **Links:** in-repo links are relative (`logging.md`, `errors.md`); resolved
   links work in PDF only if the conversion includes those files, otherwise
   they appear as text, which is harmless.
 - **Long tables:** Appendix B and the troubleshooting matrix may split across
   pages; `--toc` plus the section numbers keep them findable.
+- **Template-based renderers.** Web converters sometimes treat the converted
+  body as a template (Jinja, Django, Go, Handlebars) before printing it. This
+  document therefore contains no double-brace, percent-brace or hash-brace
+  sequence anywhere, including inside code fences, and no bare ampersand;
+  every ampersand is written as the word "and". Keep it that way when
+  editing: one literal pair of opening braces followed by a quoted string,
+  as appears in a C++ initialiser list, is enough to make such a renderer
+  abort with a template error.
 
 ---
 
