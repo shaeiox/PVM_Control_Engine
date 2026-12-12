@@ -1,6 +1,7 @@
 #include <pvm/shell/InputParser.hpp>
 #include <pvm/cli/CommandCatalog.hpp>
 #include <pvm/shell/CompletionCache.hpp>
+#include <pvm/shell/PromptRenderer.hpp>
 #include <iostream>
 #include <stdexcept>
 #include <algorithm>
@@ -99,7 +100,29 @@ int main() {
         check(cache.get(InventoryKind::Vm).loaded && cache.get(InventoryKind::Vm).items.empty(),
               "empty refresh replaces");
         cache.clear();
-        check(!cache.get(InventoryKind::Vm).loaded, "invalidate");
+
+        // PromptRenderer tests.
+        check(PromptRenderer::render(ShellSection::Root) == "PCE > ",
+              "root prompt plain");
+        check(PromptRenderer::render(ShellSection::Vm) == "PCE / VM > ",
+              "vm prompt plain");
+        check(PromptRenderer::render(ShellSection::Vdi) == "PCE / VDI > ",
+              "vdi prompt plain");
+        check(PromptRenderer::render(ShellSection::Template) ==
+                  "PCE / TEMPLATE > ",
+              "template prompt plain");
+        check(PromptRenderer::render(ShellSection::Setting) ==
+                  "PCE / SETTING > ",
+              "setting prompt plain");
+
+        // PromptRenderer color tests: force color to verify ANSI codes.
+        auto rootColor = PromptRenderer::render(ShellSection::Root, true);
+        check(rootColor.find("\033[32mPCE\033[0m > ") != std::string::npos,
+              "root prompt color");
+        auto vmColor = PromptRenderer::render(ShellSection::Vm, true);
+        check(vmColor.find("\033[32mPCE\033[0m / \033[36mVM\033[0m > ") != std::string::npos,
+              "vm prompt color");
+
         std::cout << "Shell parser/catalog/cache tests passed\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

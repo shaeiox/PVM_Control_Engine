@@ -118,10 +118,10 @@ class Terminal:
         end=self.buffer.index(needle)+len(needle)
         data=self.buffer[:end]; self.buffer=self.buffer[end:]
         return data.decode('utf8','replace')
-    def prompt(self,text='pce> '):
+    def prompt(self,text='PCE > '):
         a=self.expect(ENABLE)
         return a+self.expect(text)
-    def command(self,line,prompt='pce> '):
+    def command(self,line,prompt='PCE > '):
         self.send(line+'\r')
         return self.prompt(prompt)
     def finish(self):
@@ -151,7 +151,7 @@ class ShellTests(unittest.TestCase):
         bindir=self.root/'bin'; bindir.mkdir()
         fake=bindir/'sbell'; fake.write_text(FAKE); fake.chmod(0o755)
         self.token=self.root/'.config/pce/token'; self.token.parent.mkdir(parents=True); self.token.write_text('TOKEN_SECRET')
-        self.env=dict(os.environ,HOME=str(self.root),PATH=f'{bindir}:/usr/bin:/bin',TERM='xterm-256color',TRACE=str(self.trace),MODE=str(self.mode))
+        self.env=dict(os.environ,HOME=str(self.root),PATH=f'{bindir}:/usr/bin:/bin',TERM='xterm-256color',NO_COLOR='1',TRACE=str(self.trace),MODE=str(self.mode))
         self.t=None
     def tearDown(self):
         if self.t: self.t.close()
@@ -181,36 +181,36 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(p.stdout.strip(),'pce 1.0.0')
     def test_sections_help_typo_and_idle_are_local(self):
         t=self.start(implicit=True)
-        t.command('enter vm','pce(vm)> ')
-        out=t.command('help','pce(vm)> ')
+        t.command('enter vm','PCE / VM > ')
+        out=t.command('help','PCE / VM > ')
         self.assertIn('stop',out)
-        out=t.command('sta','pce(vm)> ')
+        out=t.command('sta','PCE / VM > ')
         self.assertIn('Ambiguous',out)
-        out=t.command('stpo 1','pce(vm)> ')
+        out=t.command('stpo 1','PCE / VM > ')
         self.assertIn('stop',out)
-        t.command('stop ?','pce(vm)> ')
+        t.command('stop ?','PCE / VM > ')
         t.command('end')
-        t.command('enter vdi','pce(vdi)> ')
-        t.command('enter template','pce(template)> ')
-        t.command('exit','pce(vdi)> ')
+        t.command('enter vdi','PCE / VDI > ')
+        t.command('enter template','PCE / TEMPLATE > ')
+        t.command('exit','PCE / VDI > ')
         t.command('end')
         self.assertEqual(self.calls(),[])
         t.send('quit\r'); self.assertEqual(t.finish(),0)
     def test_tab_names_no_backend_until_enter_and_quotes(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         t.send('info Data\t'); t.expect('Names are not loaded')
-        t.send('\x03'); t.prompt('pce(vm)> ')
+        t.send('\x03'); t.prompt('PCE / VM > ')
         self.assertEqual(self.calls(),[])
-        t.command('list','pce(vm)> '); count=len(self.calls())
+        t.command('list','PCE / VM > '); count=len(self.calls())
         t.send('info Data\t'); out=t.expect('"Database Server"')
         self.assertEqual(len(self.calls()),count)
-        t.send('\r'); out=t.prompt('pce(vm)> ')
+        t.send('\r'); out=t.prompt('PCE / VM > ')
         self.assertIn('VM #1',out)
         self.assertGreater(len(self.calls()),count)
         t.send('info DB\t'); t.expect('Prod')
-        t.send('\r'); self.assertIn('VM #2',t.prompt('pce(vm)> '))
+        t.send('\r'); self.assertIn('VM #2',t.prompt('PCE / VM > '))
         t.send('info 雪\t'); t.expect('雪サーバー')
-        t.send('\r'); self.assertIn('VM #3',t.prompt('pce(vm)> '))
+        t.send('\r'); self.assertIn('VM #3',t.prompt('PCE / VM > '))
     def test_history_editing_and_ctrl_c_d(self):
         t=self.start(); t.command('version')
         t.send('\x1b[A\r'); self.assertIn('pce 1.0.0',t.prompt())
@@ -224,7 +224,7 @@ class ShellTests(unittest.TestCase):
         for line in lines: t.command(line)
         # Every Enter, including duplicates and parser errors, is recallable.
         for line in reversed(lines):
-            t.send('\x1b[A'); t.expect('pce> '+line)
+            t.send('\x1b[A'); t.expect('PCE > '+line)
         t.send('\x03'); t.prompt()
         out=t.command('history')
         for i,line in enumerate(lines+['history'],1):
@@ -232,14 +232,14 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(self.calls(),[])
 
     def test_history_failed_backend_confirmation_and_section_commands(self):
-        t=self.start(); t.command('enter vm','pce(vm)> '); self.mode.write_text('error')
-        self.assertIn('Error:',t.command('list','pce(vm)> ')); self.mode.write_text('ok')
-        t.command('stpo 1','pce(vm)> ')
-        t.send('stop 1\r'); t.expect('[y/N] '); t.send('n\n'); t.prompt('pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > '); self.mode.write_text('error')
+        self.assertIn('Error:',t.command('list','PCE / VM > ')); self.mode.write_text('ok')
+        t.command('stpo 1','PCE / VM > ')
+        t.send('stop 1\r'); t.expect('[y/N] '); t.send('n\n'); t.prompt('PCE / VM > ')
         count=len(self.all_calls())
-        t.send('\x1b[A'); t.expect('pce(vm)> stop 1')
-        t.send('\x03'); t.prompt('pce(vm)> ')
-        out=t.command('history','pce(vm)> ')
+        t.send('\x1b[A'); t.expect('PCE / VM > stop 1')
+        t.send('\x03'); t.prompt('PCE / VM > ')
+        out=t.command('history','PCE / VM > ')
         for i,line in enumerate(['enter vm','list','stpo 1','stop 1','history'],1):
             self.assertIn(f'{i}  {line}\r\n',out)
         self.assertNotRegex(out,r'(?m)^\d+  n\r?$')
@@ -247,10 +247,10 @@ class ShellTests(unittest.TestCase):
 
     def test_history_draft_restore_and_immutable_submitted_entries(self):
         t=self.start(); t.command('version'); t.command('help')
-        t.send('draft\x1b[A'); t.expect('pce> help')
-        t.send('x\x1b[A'); t.expect('pce> version')
-        t.send('\x1b[B'); t.expect('pce> help')
-        t.send('\x1b[B'); t.expect('pce> draft')
+        t.send('draft\x1b[A'); t.expect('PCE > help')
+        t.send('x\x1b[A'); t.expect('PCE > version')
+        t.send('\x1b[B'); t.expect('PCE > help')
+        t.send('\x1b[B'); t.expect('PCE > draft')
         t.send('\x03'); t.prompt()
         out=t.command('history')
         self.assertIn('1  version\r\n2  help\r\n3  history\r\n',out)
@@ -298,7 +298,7 @@ class ShellTests(unittest.TestCase):
 
     def test_history_recalled_typo_can_be_corrected_and_run_once(self):
         t=self.start(); t.command('verison')
-        t.send('\x1b[A'); t.expect('pce> verison')
+        t.send('\x1b[A'); t.expect('PCE > verison')
         t.send('\x15version\r'); out=t.prompt()
         self.assertEqual(out.count('pce 1.0.0'),1)
         out=t.command('history')
@@ -315,40 +315,40 @@ class ShellTests(unittest.TestCase):
         self.assertIn('4096',t.prompt())
         self.assertEqual(self.calls(),[])
     def test_confirmation_cancel_and_backend_interrupt(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         t.send('stop 1\r'); t.expect('[y/N] '); t.send('n\n')
-        self.assertIn('aborted',t.prompt('pce(vm)> '))
+        self.assertIn('aborted',t.prompt('PCE / VM > '))
         self.assertFalse(any(x['module']=='vm' for x in self.calls()))
-        t.send('stop 1\r'); t.expect('[y/N] '); t.send('\x03'); t.prompt('pce(vm)> ')
+        t.send('stop 1\r'); t.expect('[y/N] '); t.send('\x03'); t.prompt('PCE / VM > ')
         self.mode.write_text('slow')
         t.send('list\r')
         deadline=time.monotonic()+2
         before=len(self.calls())
         while len(self.calls())<=before and time.monotonic()<deadline: time.sleep(.01)
-        t.send('\x03'); out=t.prompt('pce(vm)> ')
+        t.send('\x03'); out=t.prompt('PCE / VM > ')
         self.assertIn('Interrupted',out)
-        self.mode.write_text('ok'); t.command('do version','pce(vm)> ')
+        self.mode.write_text('ok'); t.command('do version','PCE / VM > ')
     def test_password_history_and_cache_invalidation(self):
-        t=self.start(); t.command('enter vm','pce(vm)> '); t.command('list','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > '); t.command('list','PCE / VM > ')
         t.send('login operator\r'); t.expect('Password: '); t.send('PASSWORD_SECRET\n')
-        self.assertIn('Login successful',t.prompt('pce(vm)> '))
+        self.assertIn('Login successful',t.prompt('PCE / VM > '))
         self.assertNotIn(b'PASSWORD_SECRET',t.all)
-        t.send('info Data\t'); t.expect('Names are not loaded'); t.send('\x03'); t.prompt('pce(vm)> ')
+        t.send('info Data\t'); t.expect('Names are not loaded'); t.send('\x03'); t.prompt('PCE / VM > ')
         self.assertNotIn('PASSWORD_SECRET',json.dumps(self.records()))
         self.assertNotIn('NEW_TOKEN_SECRET',json.dumps(self.records()))
-        t.command('list','pce(vm)> ')
+        t.command('list','PCE / VM > ')
         self.mode.write_text('expired'); t.send('list\r'); t.expect('Username: ')
         self.assertFalse(self.token.exists())
         self.mode.write_text('ok'); self.authenticate(t)
-        t.command('enter vm','pce(vm)> ')
-        t.send('info Data\t'); t.expect('Names are not loaded'); t.send('\x03'); t.prompt('pce(vm)> ')
+        t.command('enter vm','PCE / VM > ')
+        t.send('info Data\t'); t.expect('Names are not loaded'); t.send('\x03'); t.prompt('PCE / VM > ')
     def test_refresh_and_empty_inventory_replace(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
-        out=t.command('refresh','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
+        out=t.command('refresh','PCE / VM > ')
         self.assertIn('refreshed',out); self.assertNotIn('Total:',out)
-        out=t.command('cache status','pce(vm)> '); self.assertIn('5 suggestions',out)
-        self.mode.write_text('empty'); t.command('refresh','pce(vm)> ')
-        out=t.command('cache status','pce(vm)> '); self.assertIn('0 suggestions',out)
+        out=t.command('cache status','PCE / VM > '); self.assertIn('5 suggestions',out)
+        self.mode.write_text('empty'); t.command('refresh','PCE / VM > ')
+        out=t.command('cache status','PCE / VM > '); self.assertIn('0 suggestions',out)
     def test_session_logging_and_settings_between_commands(self):
         t=self.start(); t.command('version'); t.command('version')
         rows=self.records()
@@ -371,22 +371,22 @@ class ShellTests(unittest.TestCase):
         self.assertIn('pce 1.0.0',t.command('version'))
 
     def test_vdi_template_cache_independent_and_duplicates(self):
-        t=self.start(); t.command('enter vm','pce(vm)> '); t.command('list','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > '); t.command('list','PCE / VM > ')
         count=len(self.calls())
         t.send('info Dup\t'); out=t.expect('00000005-1111-1111-1111-111111111111')
         self.assertIn('00000004-1111-1111-1111-111111111111',out)
         self.assertEqual(len(self.calls()),count)
-        t.send('\x03'); t.prompt('pce(vm)> ')
-        t.command('enter vdi','pce(vdi)> '); t.command('list','pce(vdi)> ')
+        t.send('\x03'); t.prompt('PCE / VM > ')
+        t.command('enter vdi','PCE / VDI > '); t.command('list','PCE / VDI > ')
         count=len(self.calls())
         t.send('info Desk\t'); t.expect('"Desk One"')
         self.assertEqual(len(self.calls()),count)
-        t.send('\x03'); t.prompt('pce(vdi)> ')
-        t.command('enter template','pce(template)> ')
+        t.send('\x03'); t.prompt('PCE / VDI > ')
+        t.command('enter template','PCE / TEMPLATE > ')
         t.send('info Temp\t'); t.expect('"Template One"')
         self.assertEqual(len(self.calls()),count)
-        t.send('\x03'); t.prompt('pce(template)> ')
-        out=t.command('cache status','pce(template)> ')
+        t.send('\x03'); t.prompt('PCE / TEMPLATE > ')
+        out=t.command('cache status','PCE / TEMPLATE > ')
         self.assertIn('VM: 5 suggestions',out)
 
     def test_option_completion_and_no_log_override(self):
@@ -417,14 +417,14 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(self.calls(),[])
 
     def test_external_token_change_invalidates_cache(self):
-        t=self.start(); t.command('enter vm','pce(vm)> '); t.command('list','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > '); t.command('list','PCE / VM > ')
         self.token.write_text('DIFFERENT_TOKEN')
-        t.command('do version','pce(vm)> ')
+        t.command('do version','PCE / VM > ')
         t.send('info Data\t'); t.expect('Names are not loaded')
-        t.send('\x03'); t.prompt('pce(vm)> ')
+        t.send('\x03'); t.prompt('PCE / VM > ')
 
     def test_hangup_during_backend_cancels_children(self):
-        t=self.start(); t.command('enter vm','pce(vm)> '); self.mode.write_text('slow')
+        t=self.start(); t.command('enter vm','PCE / VM > '); self.mode.write_text('slow')
         t.send('list\r')
         deadline=time.monotonic()+2
         while not self.calls() and time.monotonic()<deadline: time.sleep(.01)
@@ -475,7 +475,7 @@ class ShellTests(unittest.TestCase):
         self.assertFalse(self.token.exists())
         self.mode.write_text('ok'); self.authenticate(t)
         count=len(self.all_calls())
-        t.command('version'); t.command('enter vm','pce(vm)> ')
+        t.command('version'); t.command('enter vm','PCE / VM > ')
         self.assertEqual(len(self.all_calls()),count)
 
     def test_validation_backend_failure_retains_token(self):
@@ -487,7 +487,7 @@ class ShellTests(unittest.TestCase):
         self.assertEqual([c['operation'] for c in self.all_calls()],['whoami'])
 
     def test_expiry_does_not_replay_power_and_clears_history(self):
-        t=self.start(); t.command('enter vm','pce(vm)> '); t.command('list','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > '); t.command('list','PCE / VM > ')
         self.mode.write_text('expired'); t.send('stop 1 --yes\r')
         t.expect('Username: ')
         before=len(self.calls())
@@ -514,44 +514,44 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(self.calls(),[])
 
     def completion_screen(self,t,start,columns=100):
-        return rendered_rows(b'pce(vm)> '+t.all[start:],columns)
+        return rendered_rows(b'PCE / VM > '+t.all[start:],columns)
 
     def test_tab_notice_preserves_input_and_editing(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         start=len(t.all)
         notice='Unknown command. Nothing executed; use the full command or Tab.'
-        t.send('zzzzzzz\t'); t.expect(notice); t.expect('pce(vm)> zzzzzzz')
+        t.send('zzzzzzz\t'); t.expect(notice); t.expect('PCE / VM > zzzzzzz')
         self.assertEqual(self.completion_screen(t,start),
-                         ['pce(vm)> zzzzzzz',notice,'pce(vm)> zzzzzzz'])
+                         ['PCE / VM > zzzzzzz',notice,'PCE / VM > zzzzzzz'])
         # Editing the new prompt cannot erase the old input/notice.
-        t.send('x\x7f\x03'); t.prompt('pce(vm)> ')
+        t.send('x\x7f\x03'); t.prompt('PCE / VM > ')
         self.assertEqual(self.completion_screen(t,start)[:3],
-                         ['pce(vm)> zzzzzzz',notice,'pce(vm)> zzzzzzz'])
+                         ['PCE / VM > zzzzzzz',notice,'PCE / VM > zzzzzzz'])
         self.assertEqual(len(self.all_calls()),1) # startup only; Tab never fetches
         # The visual copy was not submitted to history: Up still recalls enter vm.
-        t.send('\x1b[A'); t.expect('pce(vm)> enter vm')
-        t.send('\x03'); t.prompt('pce(vm)> ')
+        t.send('\x1b[A'); t.expect('PCE / VM > enter vm')
+        t.send('\x03'); t.prompt('PCE / VM > ')
 
     def test_complete_notice_below_input_once_and_enter_executes_once(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         start=len(t.all)
         notice='Command complete. Press Enter to execute.'
-        t.send('do version '+('\t'*5)); t.expect(notice); t.expect('pce(vm)> do version ')
+        t.send('do version '+('\t'*5)); t.expect(notice); t.expect('PCE / VM > do version ')
         self.assertEqual(self.completion_screen(t,start),
-                         ['pce(vm)> do version',notice,'pce(vm)> do version'])
-        t.send('\r'); t.prompt('pce(vm)> ')
+                         ['PCE / VM > do version',notice,'PCE / VM > do version'])
+        t.send('\r'); t.prompt('PCE / VM > ')
         self.assertEqual(t.all[start:].count(notice.encode()),1)
         self.assertEqual(t.all[start:].count(b'pce 1.0.0'),1)
         self.assertEqual(len(self.all_calls()),1)
 
     def test_tab_menu_preserves_input_and_common_prefix(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         start=len(t.all)
-        t.send('s\t'); t.expect('  stop'); t.expect('pce(vm)> s')
-        t.send('\x03'); t.prompt('pce(vm)> ')
+        t.send('s\t'); t.expect('  stop'); t.expect('PCE / VM > s')
+        t.send('\x03'); t.prompt('PCE / VM > ')
         rows=self.completion_screen(t,start)
-        self.assertEqual(rows[:4],['pce(vm)> s','  start','  status','  stop'])
-        self.assertEqual(rows[4],'pce(vm)> st') # common prefix remains editable
+        self.assertEqual(rows[:4],['PCE / VM > s','  start','  status','  stop'])
+        self.assertEqual(rows[4],'PCE / VM > st') # common prefix remains editable
         self.assertEqual(len(self.all_calls()),1)
 
     def test_tab_notice_wrapping_utf8_and_exact_margin(self):
@@ -559,19 +559,19 @@ class ShellTests(unittest.TestCase):
             with self.subTest(text=text):
                 # prompt(9) + the final ASCII case(31) exactly fills 40 columns.
                 self.t=Terminal([DRIVER,str(self.config),'pce','shell'],self.env,columns=40)
-                t=self.t; t.command('enter vm','pce(vm)> ')
+                t=self.t; t.command('enter vm','PCE / VM > ')
                 start=len(t.all)
                 t.send(text+'\t'); t.expect('Nothing executed; use the full command or Tab.')
-                t.expect('pce(vm)> '+text)
+                t.expect('PCE / VM > '+text)
                 actual=self.completion_screen(t,start,40)
-                expected=rendered_rows('pce(vm)> '+text+'\r\n'+
+                expected=rendered_rows('PCE / VM > '+text+'\r\n'+
                     'Unknown command. Nothing executed; use the full command or Tab.\r\n'+
-                    'pce(vm)> '+text,40)
+                    'PCE / VM > '+text,40)
                 # The renderer can keep a blank cursor row at the exact margin.
                 self.assertEqual([r for r in actual if r],[r for r in expected if r])
                 # No blank gap before the message, including the exact margin.
                 self.assertNotIn('',actual[:-1])
-                t.send('x\x7f\x03'); t.prompt('pce(vm)> ')
+                t.send('x\x7f\x03'); t.prompt('PCE / VM > ')
                 self.assertEqual(self.completion_screen(t,start,40)[:len(expected)-1],expected[:-1])
                 t.close(); self.t=None
         self.assertFalse(self.calls())
@@ -579,31 +579,31 @@ class ShellTests(unittest.TestCase):
     def test_repeated_tab_commits_and_advances_without_reverting(self):
         t=self.start()
         t.send('enter v\t'); t.expect('  vm')
-        t.send('m\t\t\t\r'); t.prompt('pce(vm)> ')
+        t.send('m\t\t\t\r'); t.prompt('PCE / VM > ')
         t.send('ref\t\t\t\r')
-        out=t.prompt('pce(vm)> ')
+        out=t.prompt('PCE / VM > ')
         self.assertIn('Command complete. Press Enter to execute.',out)
         self.assertIn('refreshed',out)
         count=len(self.all_calls())
         t.send('info Data\t\t\t')
         t.expect('Command complete. Press Enter to execute.')
         self.assertEqual(len(self.all_calls()),count)
-        t.send('\r'); self.assertIn('VM #1',t.prompt('pce(vm)> '))
+        t.send('\r'); self.assertIn('VM #1',t.prompt('PCE / VM > '))
 
     def test_repeated_ambiguous_tab_does_not_duplicate_menu(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         start=len(t.all)
-        t.send('st'+('\t'*10)+'\x03'); t.prompt('pce(vm)> ')
+        t.send('st'+('\t'*10)+'\x03'); t.prompt('PCE / VM > ')
         output=t.all[start:]
         for value in [b'  start',b'  status',b'  stop']:
             self.assertEqual(output.count(value),1,output)
         self.assertEqual(len(self.all_calls()),1) # startup only
 
     def test_ready_power_never_inserts_yes_implicitly(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         t.send('stop 1 '+('\t'*5)+'\r'); out=t.expect('[y/N] ')
         self.assertEqual(out.count('Command complete. Press Enter to execute.'),1)
-        t.send('n\n'); t.prompt('pce(vm)> ')
+        t.send('n\n'); t.prompt('PCE / VM > ')
         self.assertFalse(any(c['module']=='vm' for c in self.calls()))
 
     def test_typos_across_levels_options_aliases_and_config(self):
@@ -613,16 +613,16 @@ class ShellTests(unittest.TestCase):
                                  ('setting','config set logging.levle debug','logging.level'),
                                  ('setting','config set logging.level debgu','debug'),
                                  ('setting','logs level debgu','debug'),('vm','vm-stauts','vm-status')]:
-            prompt=f'pce({section})> '
+            prompt=f'PCE / {section.upper()} > '
             t.command('enter '+section,prompt)
             out=t.command(line,prompt)
             self.assertIn('Candidates:',out)
             self.assertIn(hint,out)
-        self.assertIn('enter',t.command('entet vdi','pce(vm)> '))
+        self.assertIn('enter',t.command('entet vdi','PCE / VM > '))
         self.assertEqual(len(self.all_calls()),1)
 
     def test_expiry_at_mutation_never_replays_action(self):
-        t=self.start(); t.command('enter vm','pce(vm)> '); self.mode.write_text('expired_action')
+        t=self.start(); t.command('enter vm','PCE / VM > '); self.mode.write_text('expired_action')
         t.send('stop 1 --yes\r'); t.expect('Username: ')
         actions=[c for c in self.calls() if c['module']=='vm']
         self.assertEqual(len(actions),1)
@@ -630,8 +630,8 @@ class ShellTests(unittest.TestCase):
         self.assertEqual([c for c in self.calls() if c['module']=='vm'],actions)
 
     def test_backend_command_failure_does_not_logout(self):
-        t=self.start(); t.command('enter vm','pce(vm)> '); self.mode.write_text('error')
-        self.assertIn('Error:',t.command('list','pce(vm)> '))
+        t=self.start(); t.command('enter vm','PCE / VM > '); self.mode.write_text('error')
+        self.assertIn('Error:',t.command('list','PCE / VM > '))
         self.assertEqual(self.token.read_text(),'TOKEN_SECRET')
         self.assertFalse(any(c['operation']=='login' for c in self.calls()))
 
@@ -650,19 +650,19 @@ class ShellTests(unittest.TestCase):
         self.assertTrue(attrs[3]&termios.ICANON)
 
     def test_common_prefix_menu_is_not_repeated_and_edit_resets_it(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         start=len(t.all)
-        t.send('s'+('\t'*10)+'\x03'); t.prompt('pce(vm)> ')
+        t.send('s'+('\t'*10)+'\x03'); t.prompt('PCE / VM > ')
         self.assertEqual(t.all[start:].count(b'  start'),1)
         t.send('st\t'); t.expect('  start')
         t.send('\x7ft\t'); t.expect('  start') # editing enables a new menu
-        t.send('\x03'); t.prompt('pce(vm)> ')
+        t.send('\x03'); t.prompt('PCE / VM > ')
 
     def test_do_prefix_flags_and_alias_completion(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         t.send('do --debug ver\t\t\r')
-        self.assertIn('pce 1.0.0',t.prompt('pce(vm)> '))
-        t.send('vm-inf\t1\r'); self.assertIn('VM #1',t.prompt('pce(vm)> '))
+        self.assertIn('pce 1.0.0',t.prompt('PCE / VM > '))
+        t.send('vm-inf\t1\r'); self.assertIn('VM #1',t.prompt('PCE / VM > '))
         t.send('do --debug logout\r'); t.expect('Username: ')
         self.authenticate(t)
         t.send('\x1b[A\r'); t.prompt()
@@ -671,7 +671,7 @@ class ShellTests(unittest.TestCase):
     def test_public_commands_work_directly_in_every_section(self):
         t=self.start()
         for section in ['vm','vdi','template','setting']:
-            prompt=f'pce({section})> '
+            prompt=f'PCE / {section.upper()} > '
             t.command('enter '+section,prompt)
             before=len(self.calls())
             self.assertIn('pce 1.0.0',t.command('version',prompt))
@@ -688,7 +688,7 @@ class ShellTests(unittest.TestCase):
     def test_scope_denials_never_reach_backend_or_change_settings(self):
         t=self.start(); original=self.config.read_bytes()
         for section in [None,'vm','vdi','template','setting']:
-            prompt='pce> ' if section is None else f'pce({section})> '
+            prompt='PCE > ' if section is None else f'PCE / {section.upper()} > '
             if section: t.command('enter '+section,prompt)
             cases=[('vm stop 1 --yes','vm'),('vms','vm'),('vm-info 1','vm'),
                    ('vdis','vdi'),('vdi template','template'),('refresh vm','vm'),
@@ -716,14 +716,14 @@ class ShellTests(unittest.TestCase):
         for title in ['PUBLIC','VM','VDI','TEMPLATE','SETTING']:
             self.assertEqual(out.count(title+' COMMANDS'),1)
         self.assertIn('logs level <info|debug>',out)
-        t.command('enter vm','pce(vm)> ')
-        out=t.command('help','pce(vm)> ')
+        t.command('enter vm','PCE / VM > ')
+        out=t.command('help','PCE / VM > ')
         self.assertIn('VM COMMANDS',out)
         self.assertIn('PUBLIC COMMANDS',out)
         self.assertNotIn('SETTING COMMANDS',out)
         for command in ['help logs level','logs level ?','logs level debug ?',
                         'help config set','help vdi template','help setting-unknown']:
-            out=t.command(command,'pce(vm)> ')
+            out=t.command(command,'PCE / VM > ')
             if 'unknown' in command: self.assertIn('No matching command help',out)
             else: self.assertTrue('SETTING COMMANDS' in out or 'TEMPLATE COMMANDS' in out)
         self.assertEqual(self.config.read_bytes(),original)
@@ -735,7 +735,7 @@ class ShellTests(unittest.TestCase):
         self.assertIn('PUBLIC COMMANDS',root)
         self.assertIn('  cluster',root)
         for section,title in [('vm','VM'),('vdi','VDI'),('template','TEMPLATE'),('setting','SETTING')]:
-            prompt=f'pce({section})> '
+            prompt=f'PCE / {section.upper()} > '
             t.command('enter '+section,prompt)
             for command in ['?', '--no-log ?']:
                 out=t.command(command,prompt)
@@ -761,21 +761,21 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(self.config.read_bytes(),original)
 
     def test_setting_level_persists_without_implicitly_enabling_logging(self):
-        t=self.start(); t.command('enter setting','pce(setting)> ')
-        self.assertIn('disabled',t.command('logs disable','pce(setting)> '))
-        self.assertIn('saved',t.command('logs level debug','pce(setting)> '))
-        status=t.command('logs status','pce(setting)> ')
+        t=self.start(); t.command('enter setting','PCE / SETTING > ')
+        self.assertIn('disabled',t.command('logs disable','PCE / SETTING > '))
+        self.assertIn('saved',t.command('logs level debug','PCE / SETTING > '))
+        status=t.command('logs status','PCE / SETTING > ')
         self.assertIn('logging.enabled=false',status)
         self.assertIn('logging.level=debug',status)
         saved=self.config.read_bytes()
-        self.assertIn('Candidates:',t.command('logs level debgu','pce(setting)> '))
-        t.command('logs level error','pce(setting)> ')
-        t.command('logs level debug extra','pce(setting)> ')
+        self.assertIn('Candidates:',t.command('logs level debgu','PCE / SETTING > '))
+        t.command('logs level error','PCE / SETTING > ')
+        t.command('logs level debug extra','PCE / SETTING > ')
         self.assertEqual(self.config.read_bytes(),saved)
-        self.assertIn('saved',t.command('logs level info','pce(setting)> '))
-        self.assertIn('logging.level=info',t.command('config show','pce(setting)> '))
-        t.command('logs enable','pce(setting)> ')
-        t.command('config set logging.level debug','pce(setting)> ')
+        self.assertIn('saved',t.command('logs level info','PCE / SETTING > '))
+        self.assertIn('logging.level=info',t.command('config show','PCE / SETTING > '))
+        t.command('logs enable','PCE / SETTING > ')
+        t.command('config set logging.level debug','PCE / SETTING > ')
         t.command('end')
         self.assertIn('logging.level=debug',t.command('logs status'))
         self.assertEqual(self.calls(),[])
@@ -784,14 +784,14 @@ class ShellTests(unittest.TestCase):
         self.assertIn('logging.level=debug',t.command('logs status'))
 
     def test_setting_tab_and_public_tab_do_not_query_backend(self):
-        t=self.start(); t.command('enter vm','pce(vm)> ')
+        t=self.start(); t.command('enter vm','PCE / VM > ')
         t.send('clu\t\t'); t.expect('Command complete. Press Enter to execute.')
-        t.send('\x03'); t.prompt('pce(vm)> ')
+        t.send('\x03'); t.prompt('PCE / VM > ')
         t.send('logs level \t'); t.expect('Use: enter setting')
-        t.send('\x03'); t.prompt('pce(vm)> ')
-        t.command('enter setting','pce(setting)> ')
+        t.send('\x03'); t.prompt('PCE / VM > ')
+        t.command('enter setting','PCE / SETTING > ')
         t.send('logs level \t'); t.expect('  debug'); t.expect('  info')
-        t.send('de\t\r'); self.assertIn('saved',t.prompt('pce(setting)> '))
+        t.send('de\t\r'); self.assertIn('saved',t.prompt('PCE / SETTING > '))
         self.assertIn('logging.level=debug',self.config.read_text())
         self.assertEqual(self.calls(),[])
 

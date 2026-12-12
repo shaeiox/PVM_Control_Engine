@@ -2,6 +2,7 @@
 #include <pvm/shell/InteractiveShell.hpp>
 #include <pvm/shell/LineEditor.hpp>
 #include <pvm/shell/InputParser.hpp>
+#include <pvm/shell/PromptRenderer.hpp>
 #include <pvm/auth/TokenStore.hpp>
 #include <pvm/cli/Banner.hpp>
 #include <pvm/core/Error.hpp>
@@ -104,7 +105,7 @@ int InteractiveShell::run(const LogSettings& settings, ExecutionOptions options)
         auto complete = [&](const Words& words) {
             return CommandCatalog::complete(words, section, cache);
         };
-        ReadLine line = editor.read(CommandCatalog::prompt(section), complete);
+        ReadLine line = editor.read(PromptRenderer::render(section), complete);
         if (line.state == ReadState::Cancelled)
             continue;
         if (line.state == ReadState::Interrupted) {

@@ -28,6 +28,7 @@ add_library(pvm_core STATIC
     src/cli/CommandEngine.cpp
     src/shell/CommandHistory.cpp
     src/shell/InputParser.cpp
+    src/shell/PromptRenderer.cpp
     src/cli/CommandCatalog.cpp
     src/shell/CompletionCache.cpp
     src/shell/LineEditor.cpp
