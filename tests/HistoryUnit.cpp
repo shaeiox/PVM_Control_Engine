@@ -61,10 +61,11 @@ int main() {
         for (const auto& line : unicodeLines) check(history.record(line), "Unicode accepted");
         std::ostringstream unicodeOutput;
         history.print(unicodeOutput);
+        // UTF-8 bytes for LRM, LRI and PDI, matching the display-only controls.
         std::string expected;
         for (std::size_t i = 0; i < unicodeLines.size(); ++i)
-            expected += std::string(u8"\u200e") + std::to_string(i + 1) + "  " +
-                        u8"\u2066" + unicodeLines[i] + u8"\u2069" + "\n";
+            expected += std::string("\xE2\x80\x8E") + std::to_string(i + 1) + "  " +
+                        "\xE2\x81\xA6" + unicodeLines[i] + "\xE2\x81\xA9" + "\n";
         check(unicodeOutput.str() == expected, "LTR paragraph and isolated Unicode display");
         check(history.entries() == unicodeLines, "display never mutates stored text");
         history.resetNavigation();

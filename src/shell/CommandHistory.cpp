@@ -53,11 +53,13 @@ void CommandHistory::print(std::ostream& output) const {
         // the paragraph direction; LRI/PDI isolate the command from its number.
         // These are display-only, zero-width marks, NEVER stored or recalled.
         // A Persian run keeps its natural letter order; do not use LRO/reversal.
-        if (unicode) output << u8"\u200e";
+        // Spell intentional controls as UTF-8 bytes: separate Unicode escapes
+        // can trigger GCC's unpaired-bidi warning within each string literal.
+        if (unicode) output << "\xE2\x80\x8E"; // U+200E LRM
         output << i + 1 << "  ";
-        if (unicode) output << u8"\u2066";
+        if (unicode) output << "\xE2\x81\xA6"; // U+2066 LRI
         output << line;
-        if (unicode) output << u8"\u2069";
+        if (unicode) output << "\xE2\x81\xA9"; // U+2069 PDI
         output << '\n';
     }
 }
