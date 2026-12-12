@@ -43,14 +43,15 @@ pce> enter vdi
 pce(vdi)> list
 pce(vdi)> info "Desk One"
 pce(vdi)> enter template
-pce(vdi/template)> list
-pce(vdi/template)> info "Template One"
-pce(vdi/template)> end
+pce(template)> list
+pce(template)> info "Template One"
+pce(template)> end
 pce> quit
 ```
 
-- `enter vm`, `enter vdi`, `enter template`: navigate; no server query.
-  `enter template` selects the `vdi/template` section.
+- `enter vm`, `enter vdi`, `enter template`, `enter setting`: navigate; no server query.
+  Template retains the previous exit hierarchy: `exit` returns to VDI.
+  VM, VDI and Setting return to root on `exit`.
 - `exit`: one level up; at root it exits the shell.
 - `end`: root section. `quit`: exit from any section.
 - `list`: the current family's list. In VM mode this maps to `vms`; in VDI
@@ -59,21 +60,51 @@ pce> quit
 - `status`: all VM statuses in VM mode; `status <id>` in VDI mode.
 - Power verbs (`start`, `stop`, `pause`, `resume`, `reset`, `kill`) always require
   an explicit identifier. The section does **not** select a persistent target.
-- `do <root-command>`: execute a root command without changing section:
-  `do logs status`, `do vdis`, `do --debug vm status`.
+- Public commands work directly in every section: `cluster`, `version`, `whoami`,
+  `logs status`, `config show`, help, history, cache status and navigation.
+- `do <public-command>` is retained for compatibility, e.g. `do --debug version`.
+  It does not bypass section restrictions, even inside the required section.
 - `login <username>` / `logout` are available in every section. Logout removes
   the current OS user's local token; it does not claim to revoke a remote token.
 - `cache status`: local snapshot count, accounting size and age. No server query.
 - `history`: show numbered submitted commands, including errors, oldest first.
 - `history clear`: clear in-memory command history and navigation draft.
 
-The existing `vdi template` expression still lists templates; it does not silently
-change into navigation. Interactive object lookups require an explicit verb:
-`vm info <name>`, `vdi status <name>`, or `vdi template info <name>` at root,
-and `info <name>` inside a section. This prevents `vm stpo` from being mistaken
-for a machine named `stpo`. The one-shot CLI retains its legacy bare-identifier
-shortcuts (`pce vm <name>`) for compatibility. Explicit aliases such as
-`vm-info` and `vm-status` remain supported and participate in root completion.
+### Categories and compatibility
+
+| Category | Commands | Scope |
+|---|---|---|
+| Public / Help | `help [command]`, `?`, `<command> ?`, `commands` | Every section |
+| Public / Session | `version`, `whoami`, `login <username>`, `logout` | Every section |
+| Public / Inspection | `cluster`, `logs status`, `config show`, `cache status` | Every section |
+| Public / History | `history`, `history clear` | Every section |
+| Public / Navigation | `enter vm/vdi/template/setting`, `exit`, `end`, `quit` | Every section |
+| VM | `list`, `refresh`, `status`, `info <id>`, power verbs | `enter vm` |
+| VDI | `list`, `refresh`, `info <id>`, `status <id>` (compatibility alias), power verbs | `enter vdi` |
+| Template | `list`, `refresh`, `info <id>`, power verbs | `enter template` |
+| Setting | `logs enable`, `logs disable`, `logs level <info\|debug>`, `config set <key> <value>` | `enter setting`; mutations require root |
+
+All three inventory sections retain the six existing power verbs: `start`,
+`stop`, `pause`, `resume`, `reset`, `kill`, each requiring `<id>` and optionally
+`--yes`/`-y`. An id is a row number, UUID or name; quote names containing spaces.
+
+This intentionally changes **interactive** scope: at `pce>` a direct `vm stop 1`,
+`vms`, `vm-info 1`, `vdi template`, `refresh vm` or `logs disable` is rejected with
+an `enter <section>` hint before any backend call or settings write. The same
+applies to a command for another family and to attempts through `do`/prefix
+flags. Explicit canonical paths/VM aliases still work **inside their matching
+section**, but local verbs are preferred. No bare-identifier shorthand is added
+to the Shell.
+
+The **one-shot CLI is unchanged**: `pce vms`, `pce vm stop 1 --yes`, `pce vm <name>`,
+`pce vm-info 1`, `pce vdi template`, `pce logs disable` and `pce config set ...`
+remain available for scripts without `enter`. `pce logs level debug` is a new
+convenience spelling for `pce config set logging.level debug`.
+
+Public means section-independent, not unauthenticated or privileged. Cluster
+still reads the backend; status/config/history operations do not acquire root
+permissions by entering a section. Completion snapshots remain VM/VDI/Template
+only; Setting does not get an inventory, `list`, or `refresh` handler.
 
 ## Help, incomplete input and spelling suggestions
 
@@ -89,7 +120,12 @@ pce(vm)> stop
 Usage: vm stop <number|uuid|name> [--yes]
 ```
 
-Help and `?` are submitted with Enter. A quoted/escaped `?` in a target position
+At root, `help` lists Public commands and navigation. Inside a section it shows
+that section first and Public commands separately. `commands` lists all five
+categories. `help logs level` or `logs level ?` is allowed from any section and
+never changes configuration. `help config set` includes supported keys/ranges.
+Tab offers only available commands for execution; after `help`, cross-section
+canonical command paths are also discoverable. Help and `?` are submitted with Enter. A quoted/escaped `?` in a target position
 is literal data, not a help request. Suggestions are local, bounded comparisons
 against keywords, not against remote inventories or arbitrary target values.
 No abbreviation or spelling correction is executed automatically. Tab is the
@@ -127,7 +163,8 @@ pce(vm)> info Data<Tab>
 ```
 
 `refresh` is an explicit read request for the current family, without printing a
-table. At root use `refresh vm`, `refresh vdi`, or `refresh template`.
+table. Enter the appropriate inventory section first; there is no root/Setting
+refresh operation.
 
 Successful ordinary queries that already parse inventory feed their name/UUID
 pairs to an optional observer. There is no extra query or second parse for
@@ -251,8 +288,24 @@ Every shell session gets a `session_id`; each submitted command gets a distinct
 at the prompt. `shell.started` / `shell.finished` are session lifecycle events,
 not one very long VM command. Raw input and keystrokes/Tab attempts are not logged.
 
-Configuration is read at command boundaries. `logs disable`, `logs enable` and
-other shared changes take effect for the next command; no watcher is needed.
+Configuration is read at command boundaries. Enter Setting before mutating it:
+
+```text
+pce> enter setting
+pce(setting)> logs level debug
+pce(setting)> logs status
+pce(setting)> config set logging.archives 5
+pce(setting)> logs level info
+pce(setting)> exit
+pce> config show
+```
+
+`logs level` accepts only `info` (INFO/WARN/ERROR) and `debug` (also DEBUG). It
+changes the persistent `logging.level` key without enabling a disabled logger.
+Setting changes require root in production; entering the section does not grant
+privileges. `logs disable`, `logs enable`, level and other shared changes take
+effect for the next command; no watcher is needed. Invalid levels/arguments leave
+the existing configuration intact. Directory changes do not move/delete old logs.
 Prefix flags on the startup command (`pce --debug shell`, `pce --no-log`) become
 session defaults; prefix flags on an individual command affect only that command.
 A session launched with `--no-log` remains explicitly opted out even if shared
@@ -275,7 +328,10 @@ logging is enabled. Default inventory concurrency is still 3, overridable with
 | Existing commands/services | Actual VM/VDI/backend work, shared by both frontends |
 
 To add a command, implement its handler using the existing command/service
-pattern and register its path/argument metadata in `CommandCatalog`. For a new
+pattern and register its canonical path, category, help group, local spellings
+and argument metadata in `CommandCatalog`. `Root` metadata denotes Public;
+visibility is attached to the full command path, not the first word (`logs status`
+is Public while `logs level` is Setting). For a new
 root backend command, connect it to the existing dispatcher. Completion and
 help should derive from that metadata rather than maintaining separate lists.
 Section-only aliases are translations into canonical commands, not separate
@@ -301,7 +357,7 @@ prompt and input remain above it. The same input is redrawn below for editing:
 
 ```text
 pce(vm)> cluster
-Unknown command. Nothing executed; use the full command or Tab.
+Command complete. Press Enter to execute.
 pce(vm)> cluster
 ```
 
@@ -311,7 +367,7 @@ input uses the editor's rendered character width, not its UTF-8 byte length.
 
 ### Session history
 
-`history` is available directly at root and in VM/VDI/Template sections. It
+`history` is available directly at root and in VM/VDI/Template/Setting sections. It
 includes its own submitted line. `history clear` removes all entries, including
 itself; invalid history subcommands do not clear anything. Numbering is 1..N
 within the retained list, not a persistent audit identifier.

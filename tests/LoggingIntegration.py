@@ -114,6 +114,30 @@ print('</response>')
         self.assertEqual(p.stderr.count('Warning:'), 1)
         self.assertEqual(p.stdout.strip(), 'pce 1.0.0')
 
+    def test_level_shortcut_persistence_filtering_and_validation(self):
+        p = self.run_cli('logs', 'level', 'debug')
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn('logging.level=debug', self.config.read_text())
+        self.assertIn('logging.enabled=true', self.config.read_text())
+        self.assertEqual(self.run_cli('vms').returncode, 0) # old CLI syntax still works
+        rows = self.records()
+        run = rows[-1]['run_id']
+        self.assertIn('inventory.parse.finished', [r['event'] for r in rows if r['run_id'] == run])
+        self.assertEqual(self.run_cli('logs', 'level', 'info').returncode, 0)
+        self.assertEqual(self.run_cli('vms').returncode, 0)
+        rows = self.records(); run = rows[-1]['run_id']
+        self.assertNotIn('DEBUG', [r['level'] for r in rows if r['run_id'] == run])
+        saved = self.config.read_bytes()
+        for args in [('logs', 'level'), ('logs', 'level', 'trace'), ('logs', 'level', 'debug', 'extra')]:
+            self.assertNotEqual(self.run_cli(*args).returncode, 0)
+            self.assertEqual(self.config.read_bytes(), saved)
+        self.assertEqual(self.run_cli('logs', 'disable').returncode, 0)
+        self.assertEqual(self.run_cli('logs', 'level', 'debug').returncode, 0)
+        self.assertIn('logging.enabled=false', self.config.read_text())
+        self.assertIn('logging.level=debug', self.run_cli('logs', 'status').stdout)
+        self.assertEqual(self.run_cli('config', 'set', 'logging.level', 'info').returncode, 0)
+        self.assertIn('logging.level=info', self.config.read_text())
+
     def test_debug_stages_and_timings(self):
         p = self.run_cli('--debug', 'vm', 'stop', '1', '--yes', mode='slow')
         self.assertEqual(p.returncode, 0, p.stderr)

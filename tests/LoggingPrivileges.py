@@ -31,6 +31,12 @@ with tempfile.TemporaryDirectory(prefix='pce-privileges-') as temp:
         for prefix in [['sudo', '-n'], [], ['sudo', '-n']]:
             p = subprocess.run(prefix + [driver, str(config), 'emit-test-records'], capture_output=True, text=True)
             assert p.returncode == 0 and not p.stderr, (p.returncode, p.stderr)
+        original = config.read_bytes()
+        p = subprocess.run(config_args + ['logs', 'level', 'debug'], capture_output=True, text=True)
+        assert p.returncode == 1 and 'requires root' in p.stderr, p
+        assert config.read_bytes() == original
+        p = subprocess.run(['sudo', '-n'] + config_args + ['logs', 'level', 'debug'], capture_output=True, text=True)
+        assert p.returncode == 0 and 'logging.level=debug' in config.read_text(), p.stderr
         p = subprocess.run(config_args + ['logs', 'disable'], capture_output=True, text=True)
         assert p.returncode == 1 and 'requires root' in p.stderr, p
         p = subprocess.run(['sudo', '-n'] + config_args + ['logs', 'disable'], capture_output=True, text=True)

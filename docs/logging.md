@@ -52,8 +52,11 @@ pce logs status
 # Shared persistent setting: root only, affects future invocations.
 sudo pce logs disable
 sudo pce logs enable
-# Equivalent:
+sudo pce logs level debug
+sudo pce logs level info
+# Equivalent configuration keys:
 sudo pce config set logging.enabled false
+sudo pce config set logging.level debug
 
 # One invocation only; available to manage as well as root.
 pce --no-log vm status
@@ -261,3 +264,24 @@ A `session_id` groups the session; every command gets a new `run_id`. Prompt idl
 time is not included in command durations. Shared settings are reloaded at the
 next command boundary, so enable/disable/path changes do not require exiting
 the shell. Keystrokes, completion attempts and raw input are never event payloads.
+
+### Categorized Shell settings
+
+In the interactive Shell, `logs status` and `config show` are Public commands
+available in every section. Mutations require `enter setting` first:
+
+```text
+pce> enter setting
+pce(setting)> logs level debug
+pce(setting)> logs status
+pce(setting)> logs level info
+```
+
+`logs level <info|debug>` uses the existing `LogSettings::set("logging.level", ...)`
+path, including root checks, validation and atomic persistence; it is not a second
+configuration mechanism. `info` includes INFO/WARN/ERROR; `debug` additionally
+includes DEBUG. Changing the level does not enable disabled logging. Subsequent
+commands/invocations reload it; `--debug` and `--no-log` keep their temporary
+session/command override behavior. Root/other-section attempts (including `do`)
+are rejected before a settings write. This Shell scope rule does not restrict
+existing non-interactive CLI commands or scripts.

@@ -149,8 +149,15 @@ const char* globalOptionsUsage() noexcept {
 const char* loginUsage() noexcept {
     return "Usage: pce login <username>";
 }
+std::string commandSectionRequired(const std::string& section) {
+    return "This command is available in the " + section +
+           " section. Use: enter " + section + ". Nothing executed.";
+}
+const char* noCommandHelp() noexcept {
+    return "No matching command help. Use commands to list all categories.";
+}
 const char* doUsage() noexcept {
-    return "Usage: do <root-command>";
+    return "Usage: do <public-command>";
 }
 const char* vmUsage() noexcept {
     return "Usage: pce vm <status|info|start|stop|pause|resume|reset|kill> [id] [--yes]\n       "
@@ -174,7 +181,7 @@ const char* vdiTemplatePowerUsage() noexcept {
            "[--yes]";
 }
 const char* loggingUsage() noexcept {
-    return "Usage: pce logs <status|enable|disable>\n       pce config show\n       pce config set "
+    return "Usage: pce logs <status|enable|disable> | logs level <info|debug>\n       pce config show\n       pce config set "
            "logging.<enabled|directory|level|max_bytes|archives> <value>";
 }
 

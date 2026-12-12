@@ -58,6 +58,9 @@ int LoggingCommand::run(const std::vector<std::string>& args, const LogSettings&
     if (args.size() == 2 && args[0] == "logs" && (args[1] == "enable" || args[1] == "disable")) {
         key = "logging.enabled";
         value = args[1] == "enable" ? "true" : "false";
+    } else if (args.size() == 3 && args[0] == "logs" && args[1] == "level") {
+        key = "logging.level";
+        value = args[2];
     } else if (args.size() == 4 && args[0] == "config" && args[1] == "set") {
         key = args[2]; value = args[3];
     } else {

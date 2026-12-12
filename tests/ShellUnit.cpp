@@ -64,7 +64,7 @@ int main() {
         check(CommandCatalog::complete({"do", "--debug", "ver"}, ShellSection::Vm, cache).values ==
                   Words{"version"},
               "root prefix completion inside section");
-        check(CommandCatalog::complete({"vm-inf"}, ShellSection::Root, cache).values ==
+        check(CommandCatalog::complete({"vm-inf"}, ShellSection::Vm, cache).values ==
                   Words{"vm-info"},
               "alias completion preserves alias token");
 
