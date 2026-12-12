@@ -1366,6 +1366,40 @@ void linenoiseShow(struct linenoiseState *l) {
     }
 }
 
+/* PCE: leave the rendered line in the transcript before a completion notice.
+ * Unlike Hide, this never erases the old input. Use the same rendered width as
+ * refreshMultiLine (including UTF-8/fold markers), not the raw byte length.
+ * The edit buffer, cursor offset, folds and history are deliberately untouched. */
+int linenoisePreserveLine(struct linenoiseState *l) {
+    char seq[64];
+    int below = 0, already_below = 0;
+    if (mlmode) {
+        char *render = NULL;
+        size_t len, pos, width;
+        int lastrow;
+        if (linenoiseRenderBuffer(l,&render,&len,&pos) == -1) return -1;
+        width = utf8StrWidth(l->prompt,l->plen) + utf8StrWidth(render,len);
+        free(render);
+        lastrow = (width+l->cols-1)/l->cols;
+        if (lastrow < 1) lastrow = 1;
+        below = lastrow-l->oldrpos;
+        /* At the exact right margin, refreshMultiLine has already placed an
+         * end-of-input cursor on the next blank row. Don't add an empty line. */
+        already_below = l->oldrpos > lastrow;
+    }
+    if (below > 0) {
+        int n = snprintf(seq,sizeof(seq),"\x1b[%dB",below);
+        if (write(l->ofd,seq,n) == -1) return -1;
+    }
+    if (write(l->ofd,already_below ? "\r" : "\r\n",already_below ? 1 : 2) == -1)
+        return -1;
+    /* The next Show starts at a fresh origin after the caller's messages.
+     * No later edit/resize should clear rows belonging to the transcript. */
+    l->oldrows = 0;
+    l->oldrpos = 1;
+    return 0;
+}
+
 /* Grow the editing buffer if this state owns a growable buffer. Only the
  * blocking linenoise() API sets buflen_max: the multiplexing API still uses
  * the caller-provided fixed buffer. */

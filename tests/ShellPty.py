@@ -15,6 +15,7 @@ import tempfile
 import termios
 import time
 import unittest
+import unicodedata
 
 DRIVER = str(Path(sys.argv.pop(1)).resolve())
 FAKE = r'''#!/usr/bin/python3
@@ -48,6 +49,47 @@ if sys.argv[2]=='objects':
 print('</response>')
 '''
 ENABLE=b'\x1b[?2004h'
+
+def rendered_rows(data, columns):
+    """Replay the editor's small VT subset, not just strip ANSI escapes.
+
+    Erase/cursor movements must take effect to detect notices overwriting the
+    input. Keep scrollback rows, so wrapping and transcript order are testable.
+    """
+    text=data.decode('utf8') if isinstance(data,bytes) else data
+    rows=[[' ']*columns]; row=col=0; i=0
+    def ensure():
+        while len(rows)<=row: rows.append([' ']*columns)
+    while i<len(text):
+        c=text[i]; i+=1
+        if c=='\x1b':
+            match=re.match(r'\[([0-9;?]*)([A-Za-z~])',text[i:])
+            if not match: raise AssertionError(f'Unsupported VT sequence: {text[i:]!r}')
+            i+=len(match[0]); args,op=match.groups()
+            if args=='?2004' and op in 'hl': continue
+            n=int(args or '1')
+            if op=='A': row=max(0,row-n)
+            elif op=='B': row+=n
+            elif op=='C': col=min(columns-1,col+n)
+            elif op=='D': col=max(0,col-n)
+            elif op=='K' and args in ('','0'):
+                ensure(); rows[row][col:]=[' ']*(columns-col)
+            else: raise AssertionError(f'Unsupported VT command: {match[0]!r}')
+        elif c=='\r': col=0
+        elif c=='\n': row+=1
+        elif c=='\x07': pass
+        else:
+            width=0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in 'WF' else 1
+            if width==0:
+                ensure()
+                if col: rows[row][min(col,columns)-1]+=c
+                continue
+            if col+width>columns: row+=1; col=0
+            ensure(); rows[row][col]=c
+            if width==2: rows[row][col+1]=''
+            col+=width
+        ensure()
+    return [''.join(line).rstrip() for line in rows]
 
 class Terminal:
     def __init__(self,args,env,columns=100,wait_prompt=True):
@@ -379,6 +421,69 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(t.finish(),0)
         self.assertTrue(termios.tcgetattr(t.fd)[3]&termios.ECHO)
         self.assertEqual(self.calls(),[])
+
+    def completion_screen(self,t,start,columns=100):
+        return rendered_rows(b'pce(vm)> '+t.all[start:],columns)
+
+    def test_tab_notice_preserves_input_and_editing(self):
+        t=self.start(); t.command('enter vm','pce(vm)> ')
+        start=len(t.all)
+        notice='Unknown command. Nothing executed; use the full command or Tab.'
+        t.send('cluster\t'); t.expect(notice); t.expect('pce(vm)> cluster')
+        self.assertEqual(self.completion_screen(t,start),
+                         ['pce(vm)> cluster',notice,'pce(vm)> cluster'])
+        # Editing the new prompt cannot erase the old input/notice.
+        t.send('x\x7f\x03'); t.prompt('pce(vm)> ')
+        self.assertEqual(self.completion_screen(t,start)[:3],
+                         ['pce(vm)> cluster',notice,'pce(vm)> cluster'])
+        self.assertEqual(len(self.all_calls()),1) # startup only; Tab never fetches
+        # The visual copy was not submitted to history: Up still recalls enter vm.
+        t.send('\x1b[A'); t.expect('pce(vm)> enter vm')
+        t.send('\x03'); t.prompt('pce(vm)> ')
+
+    def test_complete_notice_below_input_once_and_enter_executes_once(self):
+        t=self.start(); t.command('enter vm','pce(vm)> ')
+        start=len(t.all)
+        notice='Command complete. Press Enter to execute.'
+        t.send('do version '+('\t'*5)); t.expect(notice); t.expect('pce(vm)> do version ')
+        self.assertEqual(self.completion_screen(t,start),
+                         ['pce(vm)> do version',notice,'pce(vm)> do version'])
+        t.send('\r'); t.prompt('pce(vm)> ')
+        self.assertEqual(t.all[start:].count(notice.encode()),1)
+        self.assertEqual(t.all[start:].count(b'pce 1.0.0'),1)
+        self.assertEqual(len(self.all_calls()),1)
+
+    def test_tab_menu_preserves_input_and_common_prefix(self):
+        t=self.start(); t.command('enter vm','pce(vm)> ')
+        start=len(t.all)
+        t.send('s\t'); t.expect('  stop'); t.expect('pce(vm)> s')
+        t.send('\x03'); t.prompt('pce(vm)> ')
+        rows=self.completion_screen(t,start)
+        self.assertEqual(rows[:4],['pce(vm)> s','  start','  status','  stop'])
+        self.assertEqual(rows[4],'pce(vm)> st') # common prefix remains editable
+        self.assertEqual(len(self.all_calls()),1)
+
+    def test_tab_notice_wrapping_utf8_and_exact_margin(self):
+        for text in ['cluster'+'x'*64, 'ناشناخته'*5, '未知'*12, 'cluster'+'x'*24]:
+            with self.subTest(text=text):
+                # prompt(9) + the final ASCII case(31) exactly fills 40 columns.
+                self.t=Terminal([DRIVER,str(self.config),'pce','shell'],self.env,columns=40)
+                t=self.t; t.command('enter vm','pce(vm)> ')
+                start=len(t.all)
+                t.send(text+'\t'); t.expect('Nothing executed; use the full command or Tab.')
+                t.expect('pce(vm)> '+text)
+                actual=self.completion_screen(t,start,40)
+                expected=rendered_rows('pce(vm)> '+text+'\r\n'+
+                    'Unknown command. Nothing executed; use the full command or Tab.\r\n'+
+                    'pce(vm)> '+text,40)
+                # The renderer can keep a blank cursor row at the exact margin.
+                self.assertEqual([r for r in actual if r],[r for r in expected if r])
+                # No blank gap before the message, including the exact margin.
+                self.assertNotIn('',actual[:-1])
+                t.send('x\x7f\x03'); t.prompt('pce(vm)> ')
+                self.assertEqual(self.completion_screen(t,start,40)[:len(expected)-1],expected[:-1])
+                t.close(); self.t=None
+        self.assertFalse(self.calls())
 
     def test_repeated_tab_commits_and_advances_without_reverting(self):
         t=self.start()

@@ -286,3 +286,18 @@ Existing logging, concurrency and parser suites also run. Both Release and an
 AddressSanitizer/UndefinedBehaviorSanitizer build were exercised in development.
 These tests use a fake sbell; production backend/terminal compatibility still
 requires a rollout test on the target Linux environment.
+
+### Placement of Tab messages
+
+When Tab prints a readiness/validation notice or a candidate menu, the current
+prompt and input remain above it. The same input is redrawn below for editing:
+
+```text
+pce(vm)> cluster
+Unknown command. Nothing executed; use the full command or Tab.
+pce(vm)> cluster
+```
+
+The upper line is only a visual copy: it is not executed or added to history.
+Repeated Tab on unchanged input still suppresses duplicate messages. Wrapped
+input uses the editor's rendered character width, not its UTF-8 byte length.
