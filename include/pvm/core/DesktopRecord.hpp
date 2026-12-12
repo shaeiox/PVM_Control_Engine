@@ -87,6 +87,27 @@ struct DesktopRecord {
 
     std::string raw;               // inner XML of the object (used by vdi status)
 
+    // Brief:
+    // Computes the total virtual CPU count for this desktop or template.
+    //
+    // Algorithm:
+    // 1. Multiplies socket * core * thread.
+    // 2. Returns the product.
+    //
+    // Parameters:
+    // - None (uses the socket, core, and thread members of this record).
+    //
+    // Returns:
+    // - The total vCPU count as an integer.
+    //
+    // Errors:
+    // - None.
+    //
+    // Side Effects:
+    // - None.
+    //
+    // Dependencies:
+    // - None.
     int vcpu() const {
         return socket * core * thread;
     }

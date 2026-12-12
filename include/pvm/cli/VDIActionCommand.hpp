@@ -18,8 +18,30 @@ namespace pvm {
 // reaches it.
 class VDIActionCommand : public BaseCommand {
 public:
-    // 'action' is one of start/stop/pause/resume/reset/kill,
-    // 'id' is the desktop identifier, 'assumeYes' skips the confirmation.
+    // Brief:
+    // Constructs a VDIActionCommand with a client, action, desktop identifier, and confirmation flag.
+    //
+    // Algorithm:
+    // 1. Calls BaseCommand(client).
+    // 2. Stores action, id, and assumeYes.
+    //
+    // Parameters:
+    // - client: The SbellClient for backend communication.
+    // - action: The power action (start/stop/pause/resume/reset/kill).
+    // - id: The desktop identifier (row number, UUID, or name).
+    // - assumeYes: When true, skips confirmation for destructive actions.
+    //
+    // Returns:
+    // - Nothing (constructor).
+    //
+    // Errors:
+    // - None.
+    //
+    // Side Effects:
+    // - None.
+    //
+    // Dependencies:
+    // - BaseCommand.
     VDIActionCommand(
         SbellClient& client,
         const std::string& action,
@@ -27,6 +49,34 @@ public:
         bool assumeYes
     );
 
+    // Brief:
+    // Executes a desktop power action.
+    //
+    // Algorithm:
+    // 1. Calls VdiQuery::fetchAllDesktops(client) to get all desktop records.
+    // 2. Builds a PowerFamily for "Desktop" with the parsed records.
+    // 3. Calls PowerActionRunner::execute() with the own family, the failureRaw payload,
+    //    the action, the id, and assumeYes.
+    //
+    // Parameters:
+    // - None (uses the stored action, id, assumeYes, and client).
+    //
+    // Returns:
+    // - The result message string from PowerActionRunner.
+    //
+    // Errors:
+    // - May throw BackendFailure with the raw sbell response when the fetch or action fails.
+    // - May throw SessionExpired from SbellClient::execute (via PowerActionRunner).
+    // - May throw ActionCancelled when the user declines confirmation.
+    // - May throw std::runtime_error when the id cannot be resolved.
+    //
+    // Side Effects:
+    // - Fetches desktop inventory from sbell.
+    // - Sends a power action request to sbell.
+    // - May prompt the user for confirmation.
+    //
+    // Dependencies:
+    // - VdiQuery::fetchAllDesktops(), PowerActionRunner::execute(), BackendFailure.
     std::string execute() override;
 
 private:

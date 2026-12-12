@@ -37,9 +37,59 @@ struct PowerTarget {
 // global search, so number/name actions stay one query like before.
 class ActionTargetResolver {
 public:
+    // Brief:
+    // Checks whether an identifier requires a cross-family UUID search.
+    //
+    // Algorithm:
+    // 1. Returns true when the id is not a row number AND looks like a UUID.
+    // 2. Returns false otherwise.
+    //
+    // Parameters:
+    // - id: The identifier string to check.
+    //
+    // Returns:
+    // - true when a global UUID search across families is needed.
+    //
+    // Errors:
+    // - None.
+    //
+    // Side Effects:
+    // - None.
+    //
+    // Dependencies:
+    // - IdentifierResolver::isRowNumber(), IdentifierResolver::looksLikeUuid().
     // True when the cross-family uuid search is needed for 'id'.
     static bool usesGlobalSearch(const std::string& id);
 
+    // Brief:
+    // Fetches the object families not owned by the caller, for global UUID search.
+    //
+    // Algorithm:
+    // 1. If excludeNoun is not "VM", fetches VMs via ObjectsQuery::fetch().
+    //    - If the VM query fails, stores the raw payload in failureRaw and returns.
+    // 2. If excludeNoun is not "Desktop", fetches all desktops via VdiQuery::fetchAllDesktops().
+    //    - If the desktop query fails, stores the raw payload in failureRaw and returns.
+    // 3. If excludeNoun is not "Template", fetches templates via VdiQuery::fetchTemplates().
+    //    - Template failures are best-effort: logs a warning and skips the family.
+    //
+    // Parameters:
+    // - client: The SbellClient used to talk to sbell.
+    // - excludeNoun: The noun of the caller's own family ("VM", "Desktop", or "Template"), which is excluded from fetching.
+    //
+    // Returns:
+    // - A FamilyFetch containing the fetched families and an optional raw failure payload.
+    //
+    // Errors:
+    // - May throw SessionExpired or BackendFailure from SbellClient or ObjectsQuery/VdiQuery calls.
+    //
+    // Side Effects:
+    // - Sends queries to sbell for VM, desktop, and/or template families.
+    // - Logs a warning event when template search is skipped.
+    //
+    // Dependencies:
+    // - ObjectsQuery::fetch(), VdiQuery::fetchAllDesktops(), VdiQuery::fetchTemplates().
+    // - SbellClient::isSuccess(), SbellClient::inventory().
+    // - vmFamilyFromXml(), desktopFamilyFromRecords(), templateFamilyFromRecords().
     // Fetches the families the caller does not already have, for the
     // global uuid search. A failed VM or desktop query surfaces as
     // failureRaw — pass it through so the user sees the raw answer.
@@ -55,6 +105,36 @@ public:
         const std::string& excludeNoun
     );
 
+    // Brief:
+    // Resolves an identifier to a PowerTarget.
+    //
+    // Algorithm:
+    // 1. When the id uses global search (is UUID-shaped):
+    //    a. Tries UUID matching within the own family first.
+    //    b. Then tries UUID matching within each of the other families.
+    //    c. If no UUID matched anywhere, falls through to scoped resolve().
+    // 2. Otherwise (or as fallback), calls IdentifierResolver::resolve() scoped within the own family.
+    //    - This also handles row numbers, exact names, and case-insensitive names.
+    //    - It is also the fallback for UUID-shaped ids that matched no UUID anywhere.
+    // 3. Builds and returns a PowerTarget from the matched item.
+    //
+    // Parameters:
+    // - own: The caller's own object family with its items.
+    // - others: The other object families (only populated when global search is needed).
+    // - id: The user-supplied identifier.
+    //
+    // Returns:
+    // - A PowerTarget with noun, number, name, and uuid.
+    //
+    // Errors:
+    // - Throws std::runtime_error when nothing matches (from IdentifierResolver::resolve).
+    //
+    // Side Effects:
+    // - None.
+    //
+    // Dependencies:
+    // - ActionTargetResolver::usesGlobalSearch(), IdentifierResolver::matchUuid(),
+    //   IdentifierResolver::resolve(), makeTarget().
     // Resolves 'id' to a target: global uuid search when
     // usesGlobalSearch(id) (own family first, then 'others'), otherwise
     // the scoped resolve() within 'own' — which is also the fallback

@@ -24,12 +24,87 @@ namespace pvm {
 // 'args' is the full argv-style list: args[0] == "vm".
 class VMCommand : public BaseCommand {
 public:
+    // Brief:
+    // Constructs a VMCommand with a client and the full argument list.
+    //
+    // Algorithm:
+    // 1. Calls BaseCommand(client).
+    // 2. Stores the args vector.
+    //
+    // Parameters:
+    // - client: The SbellClient for backend communication.
+    // - args: The full argv-style argument list (args[0] == "vm").
+    //
+    // Returns:
+    // - Nothing (constructor).
+    //
+    // Errors:
+    // - None.
+    //
+    // Side Effects:
+    // - None.
+    //
+    // Dependencies:
+    // - BaseCommand.
     VMCommand(SbellClient& client, const std::vector<std::string>& args);
 
+    // Brief:
+    // Executes the `vm` command by dispatching to the appropriate subcommand.
+    //
+    // Algorithm:
+    // 1. Throws a usage error when args has fewer than 2 elements.
+    // 2. When args[1] is "status":
+    //    - Rejects extra arguments.
+    //    - Delegates to VMStatusCommand.
+    // 3. When args[1] is "info":
+    //    - Requires exactly 3 arguments.
+    //    - Delegates to VMInfoCommand with args[2] as the id.
+    // 4. When args[1] is a power action:
+    //    - Delegates to runPowerAction().
+    // 5. When args has exactly 2 elements and args[1] is not a keyword:
+    //    - Treats args[1] as a VM id and delegates to VMInfoCommand.
+    // 6. Otherwise throws a usage error.
+    //
+    // Parameters:
+    // - None (uses the stored args and client).
+    //
+    // Returns:
+    // - The command output string.
+    //
+    // Errors:
+    // - Throws std::runtime_error with usage info on invalid arguments.
+    // - May throw from subcommand execute() methods.
+    //
+    // Side Effects:
+    // - Dispatches to subcommands which communicate with sbell.
+    //
+    // Dependencies:
+    // - VMStatusCommand, VMInfoCommand, VMActionCommand, PowerActionRunner,
+    //   Error::vmUsage(), Error::vmStatusUsage(), Error::vmInfoUsage().
     std::string execute() override;
 
 private:
-    // Validates the arguments of a power action and runs VMActionCommand.
+    // Brief:
+    // Validates power action arguments and runs VMActionCommand.
+    //
+    // Algorithm:
+    // 1. Parses args starting at index 2 using PowerArgsParser.
+    // 2. Constructs and executes a VMActionCommand with the parsed action, id, and assumeYes flag.
+    //
+    // Parameters:
+    // - action: The power action name.
+    //
+    // Returns:
+    // - The VMActionCommand output string.
+    //
+    // Errors:
+    // - May throw from PowerArgsParser::parse() or VMActionCommand::execute().
+    //
+    // Side Effects:
+    // - Sends a power action request to sbell (via VMActionCommand).
+    //
+    // Dependencies:
+    // - PowerArgsParser::parse(), VMActionCommand, Error::powerUsage().
     std::string runPowerAction(const std::string& action);
 
     std::vector<std::string> args;
