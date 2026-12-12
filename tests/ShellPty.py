@@ -142,6 +142,9 @@ class Terminal:
         os.close(self.fd)
 
 class ShellTests(unittest.TestCase):
+    @staticmethod
+    def section_prompt(section):
+        return 'PCE / VDI / TEMPLATE > ' if section=='template' else f'PCE / {section.upper()} > '
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory(prefix='pce-shell-')
         self.root=Path(self.temp.name)
@@ -191,7 +194,7 @@ class ShellTests(unittest.TestCase):
         t.command('stop ?','PCE / VM > ')
         t.command('end')
         t.command('enter vdi','PCE / VDI > ')
-        t.command('enter template','PCE / TEMPLATE > ')
+        t.command('enter template','PCE / VDI / TEMPLATE > ')
         t.command('exit','PCE / VDI > ')
         t.command('end')
         self.assertEqual(self.calls(),[])
@@ -382,11 +385,11 @@ class ShellTests(unittest.TestCase):
         t.send('info Desk\t'); t.expect('"Desk One"')
         self.assertEqual(len(self.calls()),count)
         t.send('\x03'); t.prompt('PCE / VDI > ')
-        t.command('enter template','PCE / TEMPLATE > ')
+        t.command('enter template','PCE / VDI / TEMPLATE > ')
         t.send('info Temp\t'); t.expect('"Template One"')
         self.assertEqual(len(self.calls()),count)
-        t.send('\x03'); t.prompt('PCE / TEMPLATE > ')
-        out=t.command('cache status','PCE / TEMPLATE > ')
+        t.send('\x03'); t.prompt('PCE / VDI / TEMPLATE > ')
+        out=t.command('cache status','PCE / VDI / TEMPLATE > ')
         self.assertIn('VM: 5 suggestions',out)
 
     def test_option_completion_and_no_log_override(self):
@@ -613,7 +616,7 @@ class ShellTests(unittest.TestCase):
                                  ('setting','config set logging.levle debug','logging.level'),
                                  ('setting','config set logging.level debgu','debug'),
                                  ('setting','logs level debgu','debug'),('vm','vm-stauts','vm-status')]:
-            prompt=f'PCE / {section.upper()} > '
+            prompt=self.section_prompt(section)
             t.command('enter '+section,prompt)
             out=t.command(line,prompt)
             self.assertIn('Candidates:',out)
@@ -671,7 +674,7 @@ class ShellTests(unittest.TestCase):
     def test_public_commands_work_directly_in_every_section(self):
         t=self.start()
         for section in ['vm','vdi','template','setting']:
-            prompt=f'PCE / {section.upper()} > '
+            prompt=self.section_prompt(section)
             t.command('enter '+section,prompt)
             before=len(self.calls())
             self.assertIn('pce 1.0.0',t.command('version',prompt))
@@ -688,7 +691,7 @@ class ShellTests(unittest.TestCase):
     def test_scope_denials_never_reach_backend_or_change_settings(self):
         t=self.start(); original=self.config.read_bytes()
         for section in [None,'vm','vdi','template','setting']:
-            prompt='PCE > ' if section is None else f'PCE / {section.upper()} > '
+            prompt='PCE > ' if section is None else self.section_prompt(section)
             if section: t.command('enter '+section,prompt)
             cases=[('vm stop 1 --yes','vm'),('vms','vm'),('vm-info 1','vm'),
                    ('vdis','vdi'),('vdi template','template'),('refresh vm','vm'),
@@ -735,7 +738,7 @@ class ShellTests(unittest.TestCase):
         self.assertIn('PUBLIC COMMANDS',root)
         self.assertIn('  cluster',root)
         for section,title in [('vm','VM'),('vdi','VDI'),('template','TEMPLATE'),('setting','SETTING')]:
-            prompt=f'PCE / {section.upper()} > '
+            prompt=self.section_prompt(section)
             t.command('enter '+section,prompt)
             for command in ['?', '--no-log ?']:
                 out=t.command(command,prompt)

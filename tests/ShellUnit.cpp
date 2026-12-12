@@ -109,7 +109,7 @@ int main() {
         check(PromptRenderer::render(ShellSection::Vdi) == "PCE / VDI > ",
               "vdi prompt plain");
         check(PromptRenderer::render(ShellSection::Template) ==
-                  "PCE / TEMPLATE > ",
+                  "PCE / VDI / TEMPLATE > ",
               "template prompt plain");
         check(PromptRenderer::render(ShellSection::Setting) ==
                   "PCE / SETTING > ",

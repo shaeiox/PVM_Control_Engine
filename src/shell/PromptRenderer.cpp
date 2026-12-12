@@ -57,7 +57,7 @@ std::string PromptRenderer::sectionDisplayName(ShellSection section) {
         case ShellSection::Vdi:
             return "VDI";
         case ShellSection::Template:
-            return "TEMPLATE";
+            return "VDI / TEMPLATE";
         case ShellSection::Setting:
             return "SETTING";
         case ShellSection::Root:
