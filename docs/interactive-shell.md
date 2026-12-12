@@ -395,3 +395,11 @@ that path. No database, persistence interface, replay engine or background work
 is introduced. Unit tests cover policy, bounds and navigation; PTY tests cover
 failed submissions, recall/correction, drafts, clear, authentication and unsafe
 paste round trips.
+
+Unicode rows in `history` use a display-only left-to-right paragraph mark (LRM)
+and a left-to-right isolate around the command (LRI/PDI). This keeps Persian-first
+rows and their numbers left-aligned in bidi-aware terminals while preserving the
+natural order of Persian letters. ASCII rows are unchanged. The marks never enter
+the stored history, Up/Down recall, or executed input. Terminals without Unicode
+bidi support retain their own rendering behavior; copying rendered history may
+include the invisible display marks, so use Up/Down to recall the exact command.

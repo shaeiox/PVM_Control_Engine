@@ -55,6 +55,24 @@ int main() {
         expect(history.next(), unsafeDraft);
         history.clear();
         check(history.entries().empty() && !history.next() && !history.previous(""), "clear resets all state");
+        const std::vector<std::string> unicodeLines = {
+            "فارسی", "سرور اصلی 123", "info \"سرور اصلی\"", "سرور vm-12 (test)", "雪サーバー"
+        };
+        for (const auto& line : unicodeLines) check(history.record(line), "Unicode accepted");
+        std::ostringstream unicodeOutput;
+        history.print(unicodeOutput);
+        std::string expected;
+        for (std::size_t i = 0; i < unicodeLines.size(); ++i)
+            expected += std::string(u8"\u200e") + std::to_string(i + 1) + "  " +
+                        u8"\u2066" + unicodeLines[i] + u8"\u2069" + "\n";
+        check(unicodeOutput.str() == expected, "LTR paragraph and isolated Unicode display");
+        check(history.entries() == unicodeLines, "display never mutates stored text");
+        history.resetNavigation();
+        for (auto i = unicodeLines.rbegin(); i != unicodeLines.rend(); ++i)
+            expect(history.previous("draft"), *i);
+        for (std::size_t i = 1; i < unicodeLines.size(); ++i) expect(history.next(), unicodeLines[i]);
+        expect(history.next(), "draft");
+        history.clear();
         const auto longest = std::string(InputParser::maxLineBytes, 'x');
         check(history.record(longest), "full buffer limit accepted without truncation");
         expect(history.previous(""), longest);

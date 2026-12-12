@@ -2,6 +2,7 @@
 #include <pvm/shell/InputParser.hpp>
 #include <pvm/core/Error.hpp>
 #include <ostream>
+#include <algorithm>
 
 namespace pvm {
 namespace {
@@ -43,8 +44,22 @@ void CommandHistory::print(std::ostream& output) const {
         Error::show(Error::historyEmpty(), output);
         return;
     }
-    for (std::size_t i = 0; i < entries_.size(); ++i)
-        output << i + 1 << "  " << entries_[i] << '\n';
+    for (std::size_t i = 0; i < entries_.size(); ++i) {
+        const auto& line = entries_[i];
+        const bool unicode = std::any_of(line.begin(), line.end(),
+                                        [](unsigned char c) { return c >= 0x80; });
+        // Digits/spaces are directionally neutral: a Persian first word can
+        // otherwise make the whole row RTL in bidi-aware terminals. LRM fixes
+        // the paragraph direction; LRI/PDI isolate the command from its number.
+        // These are display-only, zero-width marks, NEVER stored or recalled.
+        // A Persian run keeps its natural letter order; do not use LRO/reversal.
+        if (unicode) output << u8"\u200e";
+        output << i + 1 << "  ";
+        if (unicode) output << u8"\u2066";
+        output << line;
+        if (unicode) output << u8"\u2069";
+        output << '\n';
+    }
 }
 void CommandHistory::resetNavigation() {
     position_ = entries_.size();

@@ -296,6 +296,23 @@ class ShellTests(unittest.TestCase):
         out=t.command('history')
         self.assertIn('1  version\r\n2  history\r\n',out)
 
+    def test_unicode_history_has_ltr_display_without_changing_recall(self):
+        t=self.start()
+        lines=['فارسی', 'سرور اصلی 123', 'سرور vm-12 (test)']
+        for line in lines: t.command(line)
+        out=t.command('history')
+        for i,line in enumerate(lines,1):
+            self.assertIn(f'\u200e{i}  \u2066{line}\u2069\r\n',out)
+        self.assertIn('4  history\r\n',out) # ASCII rows keep their existing format
+        t.send('\x1b[A'); t.expect('pce> history')
+        start=len(t.all)
+        for line in reversed(lines):
+            t.send('\x1b[A'); t.expect('pce> '+line)
+        t.send('\x03'); t.prompt()
+        for mark in ['\u200e','\u2066','\u2069']:
+            self.assertNotIn(mark.encode(),t.all[start:])
+        self.assertEqual(self.calls(),[])
+
     def test_history_recalled_typo_can_be_corrected_and_run_once(self):
         t=self.start(); t.command('verison')
         t.send('\x1b[A'); t.expect('pce> verison')
