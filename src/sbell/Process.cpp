@@ -2,7 +2,6 @@
 #include <pvm/logging/Logger.hpp>
 #include <pvm/core/Error.hpp>
 
-#include <algorithm>
 #include <cerrno>
 #include <fcntl.h>
 #include <memory>

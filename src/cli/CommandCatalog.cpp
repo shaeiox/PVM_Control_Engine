@@ -597,10 +597,6 @@ CompletionResult CommandCatalog::complete(const Words &words, ShellSection secti
                                           const CompletionCache &cache) {
     return completeInput(words, section, cache);
 }
-std::string CommandCatalog::prompt(ShellSection section) {
-    return section == ShellSection::Root ? "pce> "
-                                         : std::string("pce(") + sectionName(section) + ")> ";
-}
 std::string CommandCatalog::label(const Words &canonical) {
     const auto *spec = match(canonical);
     return spec ? joined(spec->path) : "unknown";

@@ -260,25 +260,6 @@ class CommandCatalog {
     static const char *sectionName(ShellSection section);
 
     // Brief:
-    // Returns the prompt string for a shell section.
-    //
-    // Parameters:
-    // - section: The ShellSection enum value.
-    //
-    // Returns:
-    // - "pce> " for Root, or "pce(<section>)> " for other sections.
-    //
-    // Errors:
-    // - None.
-    //
-    // Side Effects:
-    // - None.
-    //
-    // Dependencies:
-    // - sectionName().
-    static std::string prompt(ShellSection section);
-
-    // Brief:
     // Returns the canonical command path label for a given word list.
     //
     // Parameters:

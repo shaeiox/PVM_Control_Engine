@@ -3,7 +3,6 @@
 #include <pvm/shell/InputParser.hpp>
 #include <pvm/core/Error.hpp>
 #include <linenoise.h>
-#include <algorithm>
 #include <cerrno>
 #include <cstdlib>
 #include <iostream>

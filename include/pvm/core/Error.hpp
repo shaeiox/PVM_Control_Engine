@@ -669,21 +669,6 @@ const char* completionSuggestionsLimited() noexcept;
 const char* completionReady() noexcept;
 
 // Brief:
-// Returns the message shown when more candidates exist than can be displayed.\n\nParameters:
-// - None.
-//
-// Returns:
-// - A static C-string suggesting to type a longer prefix.\n\nErrors:
-// - None. Marked noexcept.
-//
-// Side Effects:
-// - None.
-//
-// Dependencies:
-// - None.
-const char* completionMoreCandidates() noexcept;
-
-// Brief:
 // Returns the message shown when a shell is already active or no terminal is available.\n\nParameters:
 // - None.
 //

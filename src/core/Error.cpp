@@ -128,9 +128,6 @@ const char* completionSuggestionsLimited() noexcept {
 const char* completionReady() noexcept {
     return "Command complete. Press Enter to execute.";
 }
-const char* completionMoreCandidates() noexcept {
-    return "More candidates exist; type a longer prefix.";
-}
 const char* shellAlreadyActive() noexcept {
     return "A shell is already active, or no interactive terminal is available.";
 }
